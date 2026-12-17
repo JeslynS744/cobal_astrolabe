@@ -7,6 +7,7 @@
     INPUT_ACTIONS,
     LEVEL_REGISTRY,
     AstrolabeSystem,
+    AudioSystem,
     GameState,
     ProgressionStore,
     LevelManager,
@@ -22,6 +23,7 @@
   class GameApp {
     constructor() {
       this.progressionStore = new ProgressionStore();
+      this.audioSystem = new AudioSystem();
       this.state = new GameState();
       this.levelManager = new LevelManager(LEVEL_REGISTRY, this.progressionStore);
       this.renderer = null;
@@ -60,6 +62,7 @@
         onOpenMainMenu: () => this.openMainMenu(),
         onEnterSector: (levelId) => this.enterSector(levelId),
         onSelectLevel: (levelId) => this.selectLevel(levelId),
+        onSelectRing: (ringIndex) => this.selectRing(ringIndex),
         onNextSector: () => this.nextSector(),
         onTriangulate: () => this.confirmTriangulation(),
         onTogglePause: () => this.togglePause(),
@@ -94,6 +97,7 @@
       if (saved && saved.settings) {
         this.state.updateSettings(saved.settings);
       }
+      this.audioSystem.applySettings(this.state.settings);
     }
 
     _getRequestedLevelIdFromUrl() {
@@ -198,8 +202,19 @@
      */
     updateSettings(partialSettings) {
       this.state.updateSettings(partialSettings);
+      this.audioSystem.applySettings(this.state.settings);
       this.progressionStore.saveSettings(this.state.settings);
       this.uiManager.sync(this.state);
+    }
+
+    /**
+     * Selects a specific altitude ring by index while playing.
+     * @param {number} ringIndex
+     */
+    selectRing(ringIndex) {
+      if (this.state.selectRing(ringIndex)) {
+        this.uiManager.sync(this.state);
+      }
     }
 
     /**
@@ -282,6 +297,7 @@
       const result = this.state.confirmTriangulation();
 
       if (result && result.valid && this.state.activeLevel) {
+        this.audioSystem.playVictory();
         this.levelManager.markLevelCompleted(this.state.activeLevel.id, {
           movesRemaining: this.state.movesRemaining,
           totalBudget: this.state.moveBudget,
@@ -289,6 +305,8 @@
           refundsEarned: this.state.budget ? this.state.budget.refundsEarned : 0
         });
         this._refreshLevelUi();
+      } else {
+        this.audioSystem.playError();
       }
 
       this.uiManager.sync(this.state);
@@ -323,6 +341,8 @@
     }
 
     _handleAction(action, source = 'keyboard') {
+      this.audioSystem.unlock();
+
       if (action === INPUT_ACTIONS.BACK) {
         if (
           this.state.status === GAME_STATES.LEVEL_SELECT ||
@@ -384,6 +404,12 @@
         case INPUT_ACTIONS.SELECT_RING_NEXT:
           this.state.cycleSelectedRing(1);
           break;
+        case INPUT_ACTIONS.SELECT_RING_OUTER:
+          this.state.selectRing(0);
+          break;
+        case INPUT_ACTIONS.SELECT_RING_INNER:
+          this.state.selectRing(1);
+          break;
         case INPUT_ACTIONS.ROTATE_CCW:
           this._rotateTargetRing(-1, source);
           break;
@@ -402,7 +428,16 @@
         this.state.selectRing(ringIndex);
       }
 
-      this.state.rotateRing(direction, ringIndex);
+      const res = this.state.rotateRing(direction, ringIndex);
+      if (res && res.rotated) {
+        if (res.isAligned) {
+          this.audioSystem.playMatch();
+        } else {
+          this.audioSystem.playRotate();
+        }
+      } else if (res && res.reason === 'BUDGET_EXHAUSTED') {
+        this.audioSystem.playError();
+      }
     }
 
     _handlePointerChange(eventData) {

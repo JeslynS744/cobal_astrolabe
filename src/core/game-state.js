@@ -170,25 +170,33 @@
     }
 
     /**
-     * Selects a specific altitude ring by index.
+     * Selects a specific altitude ring by index while in PLAYING state.
      * @param {number} ringIndex
+     * @returns {boolean}
      */
     selectRing(ringIndex) {
+      if (this.status !== GAME_STATES.PLAYING) {
+        return false;
+      }
       if (ringIndex >= 0 && ringIndex < this.rings.length) {
         this.selectedRingIndex = ringIndex;
+        return true;
       }
+      return false;
     }
 
     /**
-     * Cycles the selected altitude ring forward or backward.
+     * Cycles the selected altitude ring forward or backward while in PLAYING state.
      * @param {number} delta
+     * @returns {boolean}
      */
     cycleSelectedRing(delta) {
-      if (this.rings.length === 0) {
-        return;
+      if (this.status !== GAME_STATES.PLAYING || this.rings.length === 0) {
+        return false;
       }
       const count = this.rings.length;
       this.selectedRingIndex = ((this.selectedRingIndex + delta) % count + count) % count;
+      return true;
     }
 
     /**

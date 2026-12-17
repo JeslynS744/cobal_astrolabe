@@ -51,7 +51,12 @@ function runPersistenceAndProgressionTests() {
 
   // Player tweaks settings in Session 1
   const state1 = new GameState();
-  state1.updateSettings({ particlesEnabled: false, masterVolume: 40 });
+  state1.updateSettings({
+    audioEnabled: false,
+    musicVolume: 40,
+    sfxVolume: 65,
+    particlesEnabled: false
+  });
   store1.saveSettings(state1.settings);
 
   // Play and complete Level 1
@@ -99,8 +104,10 @@ function runPersistenceAndProgressionTests() {
   assert.equal(summaryAfterRefresh.bestTimeSeconds, 18.5);
 
   // Preserved user settings survive browser refresh
+  assert.equal(state2.settings.audioEnabled, false);
+  assert.equal(state2.settings.musicVolume, 40);
+  assert.equal(state2.settings.sfxVolume, 65);
   assert.equal(state2.settings.particlesEnabled, false);
-  assert.equal(state2.settings.masterVolume, 40);
 
   // Direct access to Level 2 now succeeds after refresh
   const unlockedLevel2 = manager2.selectLevelById('level-02');
@@ -132,7 +139,7 @@ function runPersistenceAndProgressionTests() {
   const manager4 = new LevelManager(LEVEL_REGISTRY, store4);
   assert.equal(manager4.isLevelCompleted('level-01'), false);
   assert.equal(manager4.isLevelUnlocked('level-02'), false);
-  assert.equal(store4.load().settings.masterVolume, 40, 'Settings preserved when resetting progress');
+  assert.equal(store4.load().settings.musicVolume, 40, 'Settings preserved when resetting progress');
 
   // Graceful handling of corrupted localStorage JSON
   mockStorage.setItem(ProgressionStore.STORAGE_KEY, '{corrupt-json!!!');

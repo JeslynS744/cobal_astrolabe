@@ -24,6 +24,8 @@ _globalRoot.CobaltAstrolabe = _globalRoot.CobaltAstrolabe || {};
   const INPUT_ACTIONS = Object.freeze({
     SELECT_RING_PREV: 'SELECT_RING_PREV',
     SELECT_RING_NEXT: 'SELECT_RING_NEXT',
+    SELECT_RING_OUTER: 'SELECT_RING_OUTER',
+    SELECT_RING_INNER: 'SELECT_RING_INNER',
     ROTATE_CCW: 'ROTATE_CCW',
     ROTATE_CW: 'ROTATE_CW',
     CONFIRM_ALIGNMENT: 'CONFIRM_ALIGNMENT',
@@ -33,9 +35,11 @@ _globalRoot.CobaltAstrolabe = _globalRoot.CobaltAstrolabe || {};
   });
 
   const DEFAULT_SETTINGS = Object.freeze({
+    audioEnabled: true,
+    musicVolume: 55,
+    sfxVolume: 80,
     particlesEnabled: true,
     ambientMotion: true,
-    masterVolume: 75,
     showTelemetry: true
   });
 
@@ -45,6 +49,12 @@ _globalRoot.CobaltAstrolabe = _globalRoot.CobaltAstrolabe || {};
     LOGICAL_WIDTH: 1280,
     LOGICAL_HEIGHT: 720,
     MAX_DELTA_SECONDS: 0.05,
+    INPUT_TIMING: Object.freeze({
+      KEY_COOLDOWN_MS: 85,
+      CONFIRM_COOLDOWN_MS: 220,
+      WHEEL_COOLDOWN_MS: 120,
+      WHEEL_STEP_THRESHOLD: 40
+    }),
     ASTROLABE: Object.freeze({
       CENTER_X: 640,
       CENTER_Y: 367,
@@ -77,6 +87,10 @@ _globalRoot.CobaltAstrolabe = _globalRoot.CobaltAstrolabe || {};
       KeyW: INPUT_ACTIONS.SELECT_RING_PREV,
       ArrowDown: INPUT_ACTIONS.SELECT_RING_NEXT,
       KeyS: INPUT_ACTIONS.SELECT_RING_NEXT,
+      Digit1: INPUT_ACTIONS.SELECT_RING_OUTER,
+      Numpad1: INPUT_ACTIONS.SELECT_RING_OUTER,
+      Digit2: INPUT_ACTIONS.SELECT_RING_INNER,
+      Numpad2: INPUT_ACTIONS.SELECT_RING_INNER,
       ArrowLeft: INPUT_ACTIONS.ROTATE_CCW,
       KeyA: INPUT_ACTIONS.ROTATE_CCW,
       ArrowRight: INPUT_ACTIONS.ROTATE_CW,
