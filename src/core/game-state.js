@@ -413,6 +413,11 @@
             'Dawn broke over the cavern before star triangulation was completed.'
           );
         }
+      } else if (this.status === GAME_STATES.VICTORY || this.status === GAME_STATES.GAME_OVER) {
+        // Allow post-completion ring/triangulation visual animations to finish cleanly
+        AstrolabeSystem.updateVisuals(this.rings, deltaSeconds);
+        TriangulationSystem.updateVisuals(this.triangulation, deltaSeconds);
+        MoveBudgetSystem.updateVisuals(this.budget, deltaSeconds);
       }
     }
   }

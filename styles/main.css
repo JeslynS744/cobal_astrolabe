@@ -281,6 +281,17 @@ kbd {
   backdrop-filter: blur(5px);
 }
 
+.screen-layer .panel-card {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+
+.screen-layer.is-hidden .panel-card {
+  transform: translateY(10px) scale(0.97);
+  opacity: 0;
+}
+
 /* --------------------------------------------------------------------------
    Main Menu Hero Composition
    -------------------------------------------------------------------------- */

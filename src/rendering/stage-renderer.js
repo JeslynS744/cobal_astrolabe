@@ -15,6 +15,7 @@
       this.centerY = GAME_CONFIG.ASTROLABE.CENTER_Y;
       this.stars = this._createShaftStars(32);
       this.mineralClusters = this._createMineralClusters();
+      this.dustMotes = this._createDustMotes(18);
     }
 
     /**
@@ -33,21 +34,26 @@
       ctx.save();
       ctx.translate(shakeX, shakeY);
 
-      this._drawMineBackdrop(ctx, time, tremor);
+      this._drawMineBackdrop(ctx, time, tremor, gameState);
       this._drawRockStrata(ctx, time, tremor);
       this._drawCobaltMinerals(ctx, time, tremor);
       this._drawMovingTremorWave(ctx, tremor, time);
-      this._drawObservatoryAperture(ctx, time);
+      if (gameState.settings && gameState.settings.particlesEnabled) {
+        this._drawDustMotes(ctx, time);
+      }
+      this._drawObservatoryAperture(ctx, time, gameState.dawnProgress || 0);
       this._drawCentralAstrolabe(ctx, gameState, time);
+      this._drawEndStateAtmosphere(ctx, gameState);
       this._drawPointerReticle(ctx, gameState);
 
       ctx.restore();
     }
 
-    _drawMineBackdrop(ctx, time, tremor) {
+    _drawMineBackdrop(ctx, time, tremor, gameState) {
       const { THEME } = GAME_CONFIG;
       const isMagnetic = Boolean(tremor && tremor.enabled);
       const isWarning = Boolean(tremor && tremor.phase === 'WARNING');
+      const dawn = gameState ? gameState.dawnProgress || 0 : 0;
       const bg = ctx.createRadialGradient(
         this.centerX,
         this.centerY,
@@ -62,6 +68,15 @@
 
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, this.width, this.height);
+
+      // Subtle approaching-dawn glow along top shaft horizon
+      if (dawn > 0.05) {
+        const dawnGlow = ctx.createLinearGradient(0, 0, 0, this.height * 0.45);
+        dawnGlow.addColorStop(0, `rgba(212, 166, 86, ${(dawn * 0.16).toFixed(3)})`);
+        dawnGlow.addColorStop(1, 'rgba(4, 8, 20, 0)');
+        ctx.fillStyle = dawnGlow;
+        ctx.fillRect(0, 0, this.width, this.height * 0.45);
+      }
 
       // Subtle cavern floor luminescence (intensifies for magnetic mine / warning)
       const pulse = 0.85 + 0.15 * Math.sin(time * (isWarning ? 5 : 0.9));
@@ -254,13 +269,13 @@
       }
     }
 
-    _drawObservatoryAperture(ctx, time) {
+    _drawObservatoryAperture(ctx, time, dawnProgress = 0) {
       ctx.save();
       ctx.translate(this.centerX, this.centerY);
 
       // Circular recessed star-shaft behind the central astrolabe
       const aperture = ctx.createRadialGradient(0, 0, 40, 0, 0, 265);
-      aperture.addColorStop(0, '#07142e');
+      aperture.addColorStop(0, dawnProgress > 0.6 ? '#132245' : '#07142e');
       aperture.addColorStop(0.82, '#040a1a');
       aperture.addColorStop(1, 'rgba(4, 8, 20, 0)');
 
@@ -509,20 +524,46 @@
       ctx.closePath();
 
       if (isValid) {
-        ctx.strokeStyle = THEME.GOLD_BRIGHT;
-        ctx.lineWidth = 2;
-        ctx.shadowColor = THEME.GOLD_BRIGHT;
-        ctx.shadowBlur = 14;
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(212, 166, 86, 0.08)';
+        const progress = typeof triangulation.lockAnimProgress === 'number'
+          ? triangulation.lockAnimProgress
+          : 1;
+        ctx.fillStyle = `rgba(212, 166, 86, ${(0.08 * progress).toFixed(3)})`;
         ctx.fill();
+
+        // Sequential luminous sweep around the star triangle edges
+        ctx.strokeStyle = THEME.GOLD_BRIGHT;
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = THEME.GOLD_BRIGHT;
+        ctx.shadowBlur = 16;
+
+        const edgeCount = points.length;
+        const scaled = progress * edgeCount;
+        ctx.beginPath();
+        for (let i = 0; i < edgeCount; i += 1) {
+          const edgeFraction = Math.max(0, Math.min(1, scaled - i));
+          if (edgeFraction <= 0) {
+            break;
+          }
+          const a = points[i];
+          const b = points[(i + 1) % edgeCount];
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(
+            a.x + (b.x - a.x) * edgeFraction,
+            a.y + (b.y - a.y) * edgeFraction
+          );
+        }
+        ctx.stroke();
       } else if (isInvalid) {
         const alpha = 0.35 + 0.55 * triangulation.feedbackTimer;
+        const jitterX = Math.sin(triangulation.feedbackTimer * Math.PI * 6) * 2.5;
+        ctx.save();
+        ctx.translate(jitterX, 0);
         ctx.strokeStyle = `rgba(248, 113, 113, ${alpha.toFixed(3)})`;
         ctx.lineWidth = 2;
         ctx.setLineDash([7, 5]);
         ctx.stroke();
         ctx.setLineDash([]);
+        ctx.restore();
       } else {
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
         ctx.lineWidth = 1;
@@ -849,6 +890,79 @@
       ctx.arc(pointer.x, pointer.y, pointer.isDown ? 10 : 14, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
+    }
+
+    _drawDustMotes(ctx, time) {
+      for (let i = 0; i < this.dustMotes.length; i += 1) {
+        const m = this.dustMotes[i];
+        const yRange = this.height + 40;
+        const rawY = m.y - time * m.speedY;
+        const y = ((rawY % yRange) + yRange) % yRange - 20;
+        const x = m.x + Math.sin(time * 0.7 + m.phase) * m.drift;
+        const alpha = m.alpha * (0.55 + 0.45 * Math.sin(time * 1.3 + m.phase));
+
+        ctx.fillStyle = m.isGold
+          ? `rgba(240, 201, 125, ${alpha.toFixed(3)})`
+          : `rgba(96, 165, 250, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    _drawEndStateAtmosphere(ctx, gameState) {
+      const { GAME_STATES } = namespace;
+      if (gameState.status === GAME_STATES.VICTORY) {
+        const bloom = ctx.createRadialGradient(
+          this.centerX,
+          this.centerY,
+          40,
+          this.centerX,
+          this.centerY,
+          360
+        );
+        bloom.addColorStop(0, 'rgba(240, 201, 125, 0.16)');
+        bloom.addColorStop(0.6, 'rgba(56, 189, 248, 0.06)');
+        bloom.addColorStop(1, 'rgba(4, 8, 20, 0)');
+        ctx.fillStyle = bloom;
+        ctx.fillRect(0, 0, this.width, this.height);
+      } else if (gameState.status === GAME_STATES.GAME_OVER) {
+        const vignette = ctx.createRadialGradient(
+          this.centerX,
+          this.centerY,
+          180,
+          this.centerX,
+          this.centerY,
+          this.width * 0.65
+        );
+        vignette.addColorStop(0, 'rgba(4, 8, 20, 0)');
+        vignette.addColorStop(1, 'rgba(185, 28, 28, 0.22)');
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, this.width, this.height);
+      }
+    }
+
+    _createDustMotes(count) {
+      const motes = [];
+      for (let i = 0; i < count; i += 1) {
+        const seed = i + 211;
+        // Keep motes near left/right cavern edges so center astrolabe stays crisp
+        const onLeft = i % 2 === 0;
+        const xBase = onLeft
+          ? this._seeded(seed * 17.3) * 340
+          : 940 + this._seeded(seed * 17.3) * 340;
+        motes.push({
+          x: xBase,
+          y: this._seeded(seed * 31.7) * this.height,
+          r: 0.9 + this._seeded(seed * 43.1) * 1.3,
+          speedY: 7 + this._seeded(seed * 59.9) * 10,
+          drift: 6 + this._seeded(seed * 71.3) * 10,
+          alpha: 0.2 + this._seeded(seed * 83.7) * 0.28,
+          phase: this._seeded(seed * 97.1) * Math.PI * 2,
+          isGold: i % 5 === 0
+        });
+      }
+      return motes;
     }
 
     _createShaftStars(count) {

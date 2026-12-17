@@ -115,6 +115,7 @@
         status: 'IDLE',
         isSolved: false,
         feedbackTimer: 0,
+        lockAnimProgress: 0,
         attemptCount: 0,
         message: 'Align both rings to star bearings, then confirm triangulation.',
         referenceStars: stars,
@@ -198,6 +199,7 @@
         triangulationState.status = 'VALID';
         triangulationState.isSolved = true;
         triangulationState.feedbackTimer = 1;
+        triangulationState.lockAnimProgress = 0;
         triangulationState.message = 'Triangulation Locked — Sector Bearings Confirmed!';
       } else {
         triangulationState.status = 'INVALID';
@@ -232,6 +234,12 @@
         triangulationState.feedbackTimer = Math.max(
           0,
           triangulationState.feedbackTimer - deltaSeconds / 0.85
+        );
+      }
+      if (triangulationState.status === 'VALID' && triangulationState.lockAnimProgress < 1) {
+        triangulationState.lockAnimProgress = Math.min(
+          1,
+          triangulationState.lockAnimProgress + deltaSeconds / 0.55
         );
       }
     }
