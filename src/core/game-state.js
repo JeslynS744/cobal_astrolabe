@@ -1,11 +1,11 @@
 'use strict';
 
 (function registerGameState(namespace) {
-  const { GAME_STATES, DEFAULT_SETTINGS } = namespace;
+  const { GAME_STATES, DEFAULT_SETTINGS, AstrolabeSystem } = namespace;
 
   /**
    * Holds core game lifecycle state, navigation screen state, settings,
-   * active level metadata, and visual layout stubs.
+   * active level metadata, and astrolabe ring state.
    */
   class GameState {
     constructor() {
@@ -18,6 +18,7 @@
       this.movesRemaining = 0;
       this.dawnProgress = 0;
       this.selectedRingIndex = 0;
+      this.hoveredRingIndex = -1;
       this.rings = [];
       this.settings = { ...DEFAULT_SETTINGS };
       this.pointer = {
@@ -64,7 +65,7 @@
     }
 
     /**
-     * Loads level metadata and visual ring stubs into state.
+     * Loads level metadata and initializes altitude rings into state.
      * @param {object} levelData
      */
     loadLevel(levelData) {
@@ -73,23 +74,19 @@
     }
 
     /**
-     * Resets runtime counters and visual ring positions for the active level.
+     * Resets runtime counters and astrolabe ring positions for the active level.
      */
     resetCurrentLevel() {
       this.elapsedSeconds = 0;
       this.lastAction = null;
       this.dawnProgress = 0;
       this.selectedRingIndex = 0;
+      this.hoveredRingIndex = -1;
 
       if (this.activeLevel) {
         this.moveBudget = this.activeLevel.moveBudget || 12;
         this.movesRemaining = this.moveBudget;
-        this.rings = Array.isArray(this.activeLevel.rings)
-          ? this.activeLevel.rings.map((ring) => ({
-              ...ring,
-              currentAngle: ring.initialAngle
-            }))
-          : [];
+        this.rings = AstrolabeSystem.createRingsFromLevel(this.activeLevel);
       } else {
         this.moveBudget = 0;
         this.movesRemaining = 0;
@@ -98,7 +95,47 @@
     }
 
     /**
-     * Records a normalized input action for telemetry/future puzzle dispatch.
+     * Selects a specific altitude ring by index.
+     * @param {number} ringIndex
+     */
+    selectRing(ringIndex) {
+      if (ringIndex >= 0 && ringIndex < this.rings.length) {
+        this.selectedRingIndex = ringIndex;
+      }
+    }
+
+    /**
+     * Cycles the selected altitude ring forward or backward.
+     * @param {number} delta
+     */
+    cycleSelectedRing(delta) {
+      if (this.rings.length === 0) {
+        return;
+      }
+      const count = this.rings.length;
+      this.selectedRingIndex = ((this.selectedRingIndex + delta) % count + count) % count;
+    }
+
+    /**
+     * Rotates the target ring (defaults to currently selected) by one fixed increment.
+     * @param {number} direction - +1 for clockwise, -1 for counter-clockwise
+     * @param {number} [ringIndex]
+     * @returns {{rotated: boolean, ringIndex: number, newAngle: number|null, direction: number}}
+     */
+    rotateRing(direction, ringIndex = this.selectedRingIndex) {
+      return AstrolabeSystem.rotateRing(this.rings, ringIndex, direction);
+    }
+
+    /**
+     * Sets the currently hovered ring index (-1 when none).
+     * @param {number} ringIndex
+     */
+    setHoveredRing(ringIndex) {
+      this.hoveredRingIndex = ringIndex;
+    }
+
+    /**
+     * Records a normalized input action for telemetry.
      * @param {string} action
      */
     recordInputAction(action) {
@@ -122,7 +159,7 @@
     }
 
     /**
-     * Advances ambient backdrop timing and active stage timing.
+     * Advances ambient backdrop timing, active stage timing, and ring visuals.
      * @param {number} deltaSeconds
      */
     update(deltaSeconds) {
@@ -132,9 +169,10 @@
 
       if (this.status === GAME_STATES.PLAYING) {
         this.elapsedSeconds += deltaSeconds;
+        AstrolabeSystem.updateVisuals(this.rings, deltaSeconds);
       }
     }
   }
 
   namespace.GameState = GameState;
-})(window.CobaltAstrolabe);
+})((typeof window !== 'undefined' ? window : globalThis).CobaltAstrolabe);

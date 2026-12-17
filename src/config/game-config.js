@@ -5,7 +5,8 @@
  * Structured without bundler dependencies so the project runs cleanly via
  * both local HTTP servers and direct file:// opening.
  */
-window.CobaltAstrolabe = window.CobaltAstrolabe || {};
+const _globalRoot = typeof window !== 'undefined' ? window : globalThis;
+_globalRoot.CobaltAstrolabe = _globalRoot.CobaltAstrolabe || {};
 
 (function registerConfig(namespace) {
   const GAME_STATES = Object.freeze({
@@ -42,6 +43,15 @@ window.CobaltAstrolabe = window.CobaltAstrolabe || {};
     LOGICAL_WIDTH: 1280,
     LOGICAL_HEIGHT: 720,
     MAX_DELTA_SECONDS: 0.05,
+    ASTROLABE: Object.freeze({
+      CENTER_X: 640,
+      CENTER_Y: 367,
+      STEP_DEGREES: 15,
+      RING_SPECS: Object.freeze([
+        Object.freeze({ id: 'outer', radius: 176, bandWidth: 24, hitPadding: 10 }),
+        Object.freeze({ id: 'inner', radius: 120, bandWidth: 22, hitPadding: 10 })
+      ])
+    }),
     THEME: Object.freeze({
       NAVY_ABYSS: '#040814',
       NAVY_DEEP: '#071126',
@@ -81,4 +91,4 @@ window.CobaltAstrolabe = window.CobaltAstrolabe || {};
   namespace.INPUT_ACTIONS = INPUT_ACTIONS;
   namespace.DEFAULT_SETTINGS = DEFAULT_SETTINGS;
   namespace.GAME_CONFIG = GAME_CONFIG;
-})(window.CobaltAstrolabe);
+})(_globalRoot.CobaltAstrolabe);

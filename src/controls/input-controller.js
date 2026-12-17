@@ -86,7 +86,7 @@
       }
 
       if (typeof this.handlers.onAction === 'function') {
-        this.handlers.onAction(action, event);
+        this.handlers.onAction(action, event, 'keyboard');
       }
     }
 
@@ -95,7 +95,7 @@
         return;
       }
       const { x, y } = this._toLogicalCoordinates(event);
-      this.handlers.onPointerChange({ x, y, isInside: true });
+      this.handlers.onPointerChange({ type: 'move', x, y, isInside: true });
     }
 
     _handlePointerDown(event) {
@@ -103,7 +103,14 @@
         return;
       }
       const { x, y } = this._toLogicalCoordinates(event);
-      this.handlers.onPointerChange({ x, y, isInside: true, isDown: true });
+      this.handlers.onPointerChange({
+        type: 'down',
+        x,
+        y,
+        isInside: true,
+        isDown: true,
+        button: event.button
+      });
     }
 
     _handlePointerUp(event) {
@@ -118,10 +125,12 @@
         event.clientY <= rect.bottom;
       const { x, y } = this._toLogicalCoordinates(event);
       this.handlers.onPointerChange({
+        type: 'up',
         x: inside ? x : null,
         y: inside ? y : null,
         isInside: inside,
-        isDown: false
+        isDown: false,
+        button: event.button
       });
     }
 
@@ -129,7 +138,7 @@
       if (typeof this.handlers.onPointerChange !== 'function') {
         return;
       }
-      this.handlers.onPointerChange({ x: null, y: null, isInside: false });
+      this.handlers.onPointerChange({ type: 'leave', x: null, y: null, isInside: false });
     }
 
     _handleWheel(event) {
@@ -139,7 +148,7 @@
       event.preventDefault();
       if (typeof this.handlers.onAction === 'function') {
         const action = event.deltaY > 0 ? INPUT_ACTIONS.ROTATE_CW : INPUT_ACTIONS.ROTATE_CCW;
-        this.handlers.onAction(action, event);
+        this.handlers.onAction(action, event, 'wheel');
       }
     }
   }

@@ -18,13 +18,13 @@
         Object.freeze({
           id: 'outer',
           label: 'Outer Ring',
-          initialAngle: 35,
+          initialAngle: 30,
           targetBearing: 135
         }),
         Object.freeze({
           id: 'inner',
           label: 'Inner Ring',
-          initialAngle: 250,
+          initialAngle: 255,
           targetBearing: 45
         })
       ])
@@ -41,7 +41,7 @@
         Object.freeze({
           id: 'outer',
           label: 'Outer Ring',
-          initialAngle: 310,
+          initialAngle: 315,
           targetBearing: 90
         }),
         Object.freeze({
@@ -78,4 +78,4 @@
   ]);
 
   namespace.LEVEL_REGISTRY = LEVEL_REGISTRY;
-})(window.CobaltAstrolabe);
+})((typeof window !== 'undefined' ? window : globalThis).CobaltAstrolabe);

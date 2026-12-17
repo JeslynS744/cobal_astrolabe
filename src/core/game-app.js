@@ -6,6 +6,7 @@
     GAME_STATES,
     INPUT_ACTIONS,
     LEVEL_REGISTRY,
+    AstrolabeSystem,
     GameState,
     LevelManager,
     InputController,
@@ -28,6 +29,8 @@
       this._rafId = null;
       this._lastTimestamp = 0;
       this._resizeObserver = null;
+      this._dragRingIndex = -1;
+      this._dragAnchorBearing = 0;
       this._boundTick = this._tick.bind(this);
       this._boundResize = this._handleResize.bind(this);
     }
@@ -58,10 +61,8 @@
       });
 
       this.inputController = new InputController(canvas, {
-        onAction: (action) => this._handleAction(action),
-        onPointerChange: (coords) => {
-          this.state.setPointer(coords.x, coords.y, coords.isInside, coords.isDown);
-        }
+        onAction: (action, _event, source) => this._handleAction(action, source),
+        onPointerChange: (eventData) => this._handlePointerChange(eventData)
       });
 
       const initialLevel = this.levelManager.getCurrentLevel();
@@ -85,6 +86,7 @@
      * Navigates to the Main Menu screen.
      */
     openMainMenu() {
+      this._clearDrag();
       this.state.setStatus(GAME_STATES.MAIN_MENU);
       this.uiManager.sync(this.state);
     }
@@ -93,6 +95,7 @@
      * Navigates to the Level Selection screen.
      */
     openLevelSelect() {
+      this._clearDrag();
       this.state.setStatus(GAME_STATES.LEVEL_SELECT);
       this.uiManager.sync(this.state);
     }
@@ -101,6 +104,7 @@
      * Navigates to the Play Manual screen.
      */
     openPlayManual() {
+      this._clearDrag();
       this.state.setStatus(GAME_STATES.PLAY_MANUAL);
       this.uiManager.sync(this.state);
     }
@@ -109,12 +113,13 @@
      * Navigates to the Settings screen.
      */
     openSettings() {
+      this._clearDrag();
       this.state.setStatus(GAME_STATES.SETTINGS);
       this.uiManager.sync(this.state);
     }
 
     /**
-     * Loads a sector by ID and transitions to the active stage scaffold.
+     * Loads a sector by ID and transitions to the active stage.
      * @param {string} levelId
      */
     enterSector(levelId) {
@@ -122,6 +127,7 @@
       if (!level) {
         return;
       }
+      this._clearDrag();
       this.state.loadLevel(level);
       this.state.setStatus(GAME_STATES.PLAYING);
       this.uiManager.sync(this.state);
@@ -140,6 +146,7 @@
      * Toggles between PLAYING and PAUSED states.
      */
     togglePause() {
+      this._clearDrag();
       if (this.state.status === GAME_STATES.PLAYING) {
         this.state.setStatus(GAME_STATES.PAUSED);
       } else if (this.state.status === GAME_STATES.PAUSED) {
@@ -152,6 +159,7 @@
      * Resets the current level state without changing the selected sector.
      */
     resetLevel() {
+      this._clearDrag();
       this.state.resetCurrentLevel();
       this.uiManager.sync(this.state);
     }
@@ -165,6 +173,7 @@
       if (!level) {
         return;
       }
+      this._clearDrag();
       this.state.loadLevel(level);
       this.uiManager.sync(this.state);
     }
@@ -186,7 +195,7 @@
       window.removeEventListener('resize', this._boundResize);
     }
 
-    _handleAction(action) {
+    _handleAction(action, source = 'keyboard') {
       if (action === INPUT_ACTIONS.BACK) {
         if (
           this.state.status === GAME_STATES.LEVEL_SELECT ||
@@ -226,9 +235,112 @@
         return;
       }
 
-      if (this.state.status === GAME_STATES.PLAYING) {
-        this.state.recordInputAction(action);
+      if (this.state.status !== GAME_STATES.PLAYING) {
+        return;
       }
+
+      this._handlePlayingAction(action, source);
+    }
+
+    _handlePlayingAction(action, source) {
+      this.state.recordInputAction(action);
+
+      switch (action) {
+        case INPUT_ACTIONS.SELECT_RING_PREV:
+          this.state.cycleSelectedRing(-1);
+          break;
+        case INPUT_ACTIONS.SELECT_RING_NEXT:
+          this.state.cycleSelectedRing(1);
+          break;
+        case INPUT_ACTIONS.ROTATE_CCW:
+          this._rotateTargetRing(-1, source);
+          break;
+        case INPUT_ACTIONS.ROTATE_CW:
+          this._rotateTargetRing(1, source);
+          break;
+        default:
+          break;
+      }
+    }
+
+    _rotateTargetRing(direction, source) {
+      let ringIndex = this.state.selectedRingIndex;
+      if (source === 'wheel' && this.state.hoveredRingIndex !== -1) {
+        ringIndex = this.state.hoveredRingIndex;
+        this.state.selectRing(ringIndex);
+      }
+
+      this.state.rotateRing(direction, ringIndex);
+    }
+
+    _handlePointerChange(eventData) {
+      this.state.setPointer(eventData.x, eventData.y, eventData.isInside, eventData.isDown);
+
+      if (this.state.status !== GAME_STATES.PLAYING) {
+        this._clearDrag();
+        return;
+      }
+
+      if (eventData.type === 'leave' || eventData.type === 'up') {
+        this._clearDrag();
+        if (eventData.type === 'leave') {
+          this.state.setHoveredRing(-1);
+        }
+        return;
+      }
+
+      if (eventData.type === 'down' && eventData.button === 0) {
+        const hitIndex = AstrolabeSystem.getRingIndexAtPoint(
+          eventData.x,
+          eventData.y,
+          this.state.rings
+        );
+        if (hitIndex !== -1) {
+          this.state.selectRing(hitIndex);
+          this._dragRingIndex = hitIndex;
+          this._dragAnchorBearing = AstrolabeSystem.getBearingAtPoint(eventData.x, eventData.y);
+          this.state.recordInputAction(`SELECT_${this.state.rings[hitIndex].id.toUpperCase()}`);
+        }
+        return;
+      }
+
+      if (eventData.type === 'move') {
+        if (this._dragRingIndex !== -1 && this.state.pointer.isDown) {
+          const currentBearing = AstrolabeSystem.getBearingAtPoint(eventData.x, eventData.y);
+          const ring = this.state.rings[this._dragRingIndex];
+          if (!ring) {
+            this._clearDrag();
+            return;
+          }
+
+          let delta = AstrolabeSystem.shortestSignedDelta(this._dragAnchorBearing, currentBearing);
+          const step = ring.stepDegrees;
+
+          while (Math.abs(delta) >= step) {
+            const dir = Math.sign(delta);
+            this.state.rotateRing(dir, this._dragRingIndex);
+            this.state.recordInputAction(
+              dir > 0 ? INPUT_ACTIONS.ROTATE_CW : INPUT_ACTIONS.ROTATE_CCW
+            );
+            this._dragAnchorBearing = AstrolabeSystem.normalizeAngle(
+              this._dragAnchorBearing + dir * step
+            );
+            delta = AstrolabeSystem.shortestSignedDelta(this._dragAnchorBearing, currentBearing);
+          }
+        } else {
+          const hoveredIndex = AstrolabeSystem.getRingIndexAtPoint(
+            eventData.x,
+            eventData.y,
+            this.state.rings
+          );
+          this.state.setHoveredRing(hoveredIndex);
+        }
+      }
+    }
+
+    _clearDrag() {
+      this._dragRingIndex = -1;
+      this._dragAnchorBearing = 0;
     }
 
     _setupResponsiveResize(frame) {
@@ -268,4 +380,4 @@
   }
 
   namespace.GameApp = GameApp;
-})(window.CobaltAstrolabe);
+})((typeof window !== 'undefined' ? window : globalThis).CobaltAstrolabe);
