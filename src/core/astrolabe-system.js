@@ -5,7 +5,8 @@
 
   /**
    * Pure modular system managing the cobalt-alloy astrolabe's altitude rings,
-   * fixed-increment rotation, visual feedback timers, and logical hit-testing.
+   * fixed-increment rotation, exact alignment checking, and logical hit-testing.
+   * Kept strictly independent of DOM and Canvas rendering.
    */
   class AstrolabeSystem {
     /**
@@ -29,6 +30,93 @@
     }
 
     /**
+     * Reusable exact-match check comparing a ring's current angle against its target position.
+     * Approximate or off-step positions never count as matches.
+     * @param {number} currentAngle
+     * @param {number} targetBearing
+     * @returns {boolean}
+     */
+    static isExactRingMatch(currentAngle, targetBearing) {
+      if (!Number.isFinite(currentAngle) || !Number.isFinite(targetBearing)) {
+        return false;
+      }
+      return (
+        AstrolabeSystem.normalizeAngle(currentAngle) ===
+        AstrolabeSystem.normalizeAngle(targetBearing)
+      );
+    }
+
+    /**
+     * Evaluates alignment for a single ring object.
+     * @param {object} ring
+     * @returns {{id: string, isAligned: boolean, currentAngle: number, targetBearing: number}}
+     */
+    static checkRingAlignment(ring) {
+      if (!ring) {
+        return { id: '', isAligned: false, currentAngle: 0, targetBearing: 0 };
+      }
+
+      const currentAngle = AstrolabeSystem.normalizeAngle(ring.currentAngle);
+      const targetBearing = AstrolabeSystem.normalizeAngle(ring.targetBearing);
+      const isAligned = AstrolabeSystem.isExactRingMatch(currentAngle, targetBearing);
+
+      return {
+        id: ring.id || '',
+        isAligned,
+        currentAngle,
+        targetBearing
+      };
+    }
+
+    /**
+     * Reusable level-wide alignment checker usable across all game levels.
+     * Syncs `ring.isAligned` and triggers `alignFlashTimer` when a ring newly achieves
+     * an exact match.
+     * @param {object[]} rings
+     * @returns {{
+     *   allAligned: boolean,
+     *   alignedCount: number,
+     *   totalRings: number,
+     *   ringResults: Array<{id: string, isAligned: boolean, currentAngle: number, targetBearing: number}>
+     * }}
+     */
+    static evaluateLevelAlignment(rings) {
+      if (!Array.isArray(rings) || rings.length === 0) {
+        return {
+          allAligned: false,
+          alignedCount: 0,
+          totalRings: 0,
+          ringResults: []
+        };
+      }
+
+      let alignedCount = 0;
+      const ringResults = rings.map((ring) => {
+        const result = AstrolabeSystem.checkRingAlignment(ring);
+        const wasAligned = Boolean(ring.isAligned);
+        ring.isAligned = result.isAligned;
+
+        if (result.isAligned) {
+          alignedCount += 1;
+          if (!wasAligned) {
+            ring.alignFlashTimer = 1;
+          }
+        } else {
+          ring.alignFlashTimer = 0;
+        }
+
+        return result;
+      });
+
+      return {
+        allAligned: alignedCount === rings.length,
+        alignedCount,
+        totalRings: rings.length,
+        ringResults
+      };
+    }
+
+    /**
      * Builds initial ring state objects from level metadata and config specs.
      * @param {object|null} levelData
      * @returns {object[]}
@@ -41,10 +129,11 @@
       const specs = GAME_CONFIG.ASTROLABE.RING_SPECS;
       const stepDegrees = GAME_CONFIG.ASTROLABE.STEP_DEGREES;
 
-      return levelData.rings.map((ring, index) => {
+      const rings = levelData.rings.map((ring, index) => {
         const spec = specs[index] || specs[specs.length - 1];
         const initialAngle = AstrolabeSystem.normalizeAngle(ring.initialAngle || 0);
         const targetBearing = AstrolabeSystem.normalizeAngle(ring.targetBearing || 0);
+        const isAligned = AstrolabeSystem.isExactRingMatch(initialAngle, targetBearing);
 
         return {
           id: ring.id || spec.id || `ring-${index}`,
@@ -57,27 +146,38 @@
           currentAngle: initialAngle,
           visualAngle: initialAngle,
           targetBearing,
+          isAligned,
           feedbackTimer: 0,
+          alignFlashTimer: 0,
           lastDirection: 0
         };
       });
+
+      return rings;
     }
 
     /**
-     * Rotates a single ring by one fixed increment without altering any other ring.
+     * Rotates a single ring by one fixed increment without altering any other ring,
+     * then re-evaluates exact ring alignment.
      * @param {object[]} rings
      * @param {number} ringIndex
      * @param {number} direction - Positive for clockwise, negative for counter-clockwise
-     * @returns {{rotated: boolean, ringIndex: number, newAngle: number|null, direction: number}}
+     * @returns {{rotated: boolean, ringIndex: number, newAngle: number|null, direction: number, isAligned: boolean}}
      */
     static rotateRing(rings, ringIndex, direction) {
       if (!Array.isArray(rings) || ringIndex < 0 || ringIndex >= rings.length) {
-        return { rotated: false, ringIndex, newAngle: null, direction: 0 };
+        return { rotated: false, ringIndex, newAngle: null, direction: 0, isAligned: false };
       }
 
       const dir = Math.sign(direction);
       if (dir === 0) {
-        return { rotated: false, ringIndex, newAngle: rings[ringIndex].currentAngle, direction: 0 };
+        return {
+          rotated: false,
+          ringIndex,
+          newAngle: rings[ringIndex].currentAngle,
+          direction: 0,
+          isAligned: Boolean(rings[ringIndex].isAligned)
+        };
       }
 
       const ring = rings[ringIndex];
@@ -86,16 +186,26 @@
       ring.lastDirection = dir;
       ring.feedbackTimer = 1;
 
+      const wasAligned = Boolean(ring.isAligned);
+      ring.isAligned = AstrolabeSystem.isExactRingMatch(ring.currentAngle, ring.targetBearing);
+
+      if (ring.isAligned && !wasAligned) {
+        ring.alignFlashTimer = 1;
+      } else if (!ring.isAligned) {
+        ring.alignFlashTimer = 0;
+      }
+
       return {
         rotated: true,
         ringIndex,
         newAngle: ring.currentAngle,
-        direction: dir
+        direction: dir,
+        isAligned: ring.isAligned
       };
     }
 
     /**
-     * Advances smooth visual angle interpolation and rotation feedback decay.
+     * Advances smooth visual angle interpolation and feedback timer decay.
      * @param {object[]} rings
      * @param {number} deltaSeconds
      */
@@ -106,6 +216,7 @@
 
       const lerpFactor = 1 - Math.exp(-18 * deltaSeconds);
       const decayStep = deltaSeconds / 0.28;
+      const alignDecayStep = deltaSeconds / 0.55;
 
       for (let i = 0; i < rings.length; i += 1) {
         const ring = rings[i];
@@ -124,6 +235,10 @@
           if (ring.feedbackTimer === 0) {
             ring.lastDirection = 0;
           }
+        }
+
+        if (ring.alignFlashTimer > 0) {
+          ring.alignFlashTimer = Math.max(0, ring.alignFlashTimer - alignDecayStep);
         }
       }
     }

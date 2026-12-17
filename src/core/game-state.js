@@ -20,6 +20,7 @@
       this.selectedRingIndex = 0;
       this.hoveredRingIndex = -1;
       this.rings = [];
+      this.alignment = AstrolabeSystem.evaluateLevelAlignment([]);
       this.settings = { ...DEFAULT_SETTINGS };
       this.pointer = {
         x: null,
@@ -92,6 +93,8 @@
         this.movesRemaining = 0;
         this.rings = [];
       }
+
+      this.alignment = AstrolabeSystem.evaluateLevelAlignment(this.rings);
     }
 
     /**
@@ -117,13 +120,28 @@
     }
 
     /**
-     * Rotates the target ring (defaults to currently selected) by one fixed increment.
+     * Rotates the target ring (defaults to currently selected) by one fixed increment
+     * and updates level alignment state.
      * @param {number} direction - +1 for clockwise, -1 for counter-clockwise
      * @param {number} [ringIndex]
-     * @returns {{rotated: boolean, ringIndex: number, newAngle: number|null, direction: number}}
+     * @returns {{rotated: boolean, ringIndex: number, newAngle: number|null, direction: number, isAligned: boolean, alignment: object}}
      */
     rotateRing(direction, ringIndex = this.selectedRingIndex) {
-      return AstrolabeSystem.rotateRing(this.rings, ringIndex, direction);
+      const result = AstrolabeSystem.rotateRing(this.rings, ringIndex, direction);
+      this.alignment = AstrolabeSystem.evaluateLevelAlignment(this.rings);
+      return {
+        ...result,
+        alignment: this.alignment
+      };
+    }
+
+    /**
+     * Runs the reusable level alignment check on current rings.
+     * @returns {object}
+     */
+    checkAlignment() {
+      this.alignment = AstrolabeSystem.evaluateLevelAlignment(this.rings);
+      return this.alignment;
     }
 
     /**
