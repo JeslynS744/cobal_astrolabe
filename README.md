@@ -1,0 +1,50 @@
+# G1108: Cobalt Astrolabe
+
+Modular HTML5 Canvas + Vanilla JavaScript architecture scaffold for the 2D puzzle game **G1108: Cobalt Astrolabe**.
+
+## Project Structure
+
+```text
+cobalt-astrolobe/
+├── index.html                      # Entry HTML, HUD shell, stage container, script manifest
+├── styles/
+│   └── main.css                    # Desktop-responsive layout and 16:9 stage styling
+└── src/
+    ├── config/
+    │   └── game-config.js          # Shared constants, game states, theme colors, key bindings
+    ├── core/
+    │   ├── game-state.js           # Core simulation state and timing (puzzle logic hook)
+    │   └── game-app.js             # Central game initialization and requestAnimationFrame loop
+    ├── levels/
+    │   ├── level-registry.js       # Static placeholder sector/level definitions
+    │   └── level-manager.js        # Level selection and progression manager
+    ├── controls/
+    │   └── input-controller.js     # Keyboard & logical-coordinate pointer input normalizer
+    ├── rendering/
+    │   └── canvas-renderer.js      # High-DPI responsive HTML5 Canvas renderer
+    ├── ui/
+    │   └── ui-manager.js           # DOM HUD, sector selector, and overlay manager
+    └── main.js                     # DOMContentLoaded bootstrap entry point
+```
+
+## Naming Conventions
+
+- **Files & Folders**: `kebab-case` (e.g., `game-app.js`, `canvas-renderer.js`)
+- **Classes**: `PascalCase` (e.g., `GameApp`, `LevelManager`)
+- **Methods & Variables**: `camelCase` (e.g., `selectLevel()`, `elapsedSeconds`)
+- **Constants & State Maps**: `UPPER_SNAKE_CASE` (e.g., `GAME_CONFIG`, `GAME_STATES`)
+- **CSS Classes**: BEM-inspired `kebab-case` (e.g., `.hud-bar__metrics`, `.ui-btn--primary`)
+
+## Running Locally
+
+### Option 1: Direct Browser Launch (Zero Setup)
+Open `index.html` directly in any modern desktop browser (Chrome, Edge, Firefox). No build step or bundler is required.
+
+### Option 2: Local HTTP Server (Recommended for Development)
+Run a static server from the project root:
+
+```bash
+python -m http.server 8080
+```
+
+Then open `http://localhost:8080` in your browser.

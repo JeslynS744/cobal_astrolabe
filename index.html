@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>G1108: Cobalt Astrolabe</title>
+  <link rel="stylesheet" href="styles/main.css">
+
+  <!-- Core configuration & shared namespace -->
+  <script defer src="src/config/game-config.js"></script>
+
+  <!-- Levels -->
+  <script defer src="src/levels/level-registry.js"></script>
+  <script defer src="src/levels/level-manager.js"></script>
+
+  <!-- Core logic -->
+  <script defer src="src/core/game-state.js"></script>
+
+  <!-- Controls, Rendering, and UI -->
+  <script defer src="src/controls/input-controller.js"></script>
+  <script defer src="src/rendering/canvas-renderer.js"></script>
+  <script defer src="src/ui/ui-manager.js"></script>
+
+  <!-- Central Initialization -->
+  <script defer src="src/core/game-app.js"></script>
+  <script defer src="src/main.js"></script>
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Top HUD Bar -->
+    <header class="hud-bar" aria-label="Game Status">
+      <div class="hud-bar__brand">
+        <span class="hud-bar__code">G1108</span>
+        <h1 class="hud-bar__title">Cobalt Astrolabe</h1>
+      </div>
+
+      <div class="hud-bar__metrics">
+        <div class="hud-pill">
+          <span class="hud-pill__label">Sector</span>
+          <span class="hud-pill__value" id="ui-level-label">--</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-pill__label">State</span>
+          <span class="hud-pill__value" id="ui-state-label">BOOT</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-pill__label">Time</span>
+          <span class="hud-pill__value" id="ui-timer-label">00:00</span>
+        </div>
+      </div>
+
+      <div class="hud-bar__actions">
+        <label class="sr-only" for="ui-level-select">Select Level</label>
+        <select class="ui-select" id="ui-level-select" title="Select Sector"></select>
+        <button class="ui-btn ui-btn--secondary" id="ui-pause-btn" type="button">Pause</button>
+        <button class="ui-btn ui-btn--secondary" id="ui-reset-btn" type="button">Reset</button>
+      </div>
+    </header>
+
+    <!-- Main Responsive Canvas Stage -->
+    <main class="game-stage" id="game-stage">
+      <div class="canvas-frame" id="canvas-frame">
+        <canvas id="game-canvas" aria-label="G1108 Cobalt Astrolabe Canvas"></canvas>
+
+        <!-- Title / Pause Overlay (UI Layer) -->
+        <section class="stage-overlay" id="ui-overlay" aria-live="polite">
+          <div class="overlay-card">
+            <p class="overlay-card__eyebrow" id="ui-overlay-eyebrow">SECTOR ARCHITECTURE READY</p>
+            <h2 class="overlay-card__title" id="ui-overlay-title">G1108: Cobalt Astrolabe</h2>
+            <p class="overlay-card__subtitle" id="ui-overlay-subtitle">
+              Modular engine initialized. Puzzle mechanics are not yet implemented.
+            </p>
+            <div class="overlay-card__actions">
+              <button class="ui-btn ui-btn--primary" id="ui-primary-action-btn" type="button">
+                Initialize Stage
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Footer Controls Legend -->
+    <footer class="status-bar" aria-label="Controls and System Info">
+      <div class="status-bar__hints">
+        <span><kbd>Space</kbd> / <kbd>P</kbd> Pause</span>
+        <span><kbd>R</kbd> Reset</span>
+        <span><kbd>Arrow Keys</kbd> / <kbd>WASD</kbd> Input Ready</span>
+        <span><kbd>Pointer</kbd> Stage Tracking</span>
+      </div>
+      <div class="status-bar__telemetry" id="ui-telemetry-label">
+        Logical: 1280×720 | Pointer: --
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
