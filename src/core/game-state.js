@@ -1,18 +1,20 @@
 'use strict';
 
 (function registerGameState(namespace) {
-  const { GAME_STATES } = namespace;
+  const { GAME_STATES, DEFAULT_SETTINGS } = namespace;
 
   /**
-   * Holds core game lifecycle state, active level metadata, and timing.
-   * Puzzle-specific mechanics will be attached here in future milestones.
+   * Holds core game lifecycle state, navigation screen state, settings,
+   * active level metadata, and timing.
    */
   class GameState {
     constructor() {
       this.status = GAME_STATES.BOOT;
       this.activeLevel = null;
       this.elapsedSeconds = 0;
+      this.ambientSeconds = 0;
       this.lastAction = null;
+      this.settings = { ...DEFAULT_SETTINGS };
       this.pointer = {
         x: null,
         y: null,
@@ -22,7 +24,7 @@
     }
 
     /**
-     * Transitions the current lifecycle status.
+     * Transitions the current lifecycle or navigation status.
      * @param {string} nextStatus
      */
     setStatus(nextStatus) {
@@ -30,6 +32,30 @@
         throw new Error(`Invalid game state transition: ${nextStatus}`);
       }
       this.status = nextStatus;
+    }
+
+    /**
+     * Returns true when the active screen is part of the menu shell.
+     * @returns {boolean}
+     */
+    isMenuScreen() {
+      return (
+        this.status === GAME_STATES.MAIN_MENU ||
+        this.status === GAME_STATES.LEVEL_SELECT ||
+        this.status === GAME_STATES.PLAY_MANUAL ||
+        this.status === GAME_STATES.SETTINGS
+      );
+    }
+
+    /**
+     * Merges updated user preferences into state.
+     * @param {Partial<typeof DEFAULT_SETTINGS>} partialSettings
+     */
+    updateSettings(partialSettings) {
+      this.settings = {
+        ...this.settings,
+        ...partialSettings
+      };
     }
 
     /**
@@ -75,14 +101,17 @@
     }
 
     /**
-     * Advances simulation timing when in PLAYING state.
+     * Advances ambient backdrop timing and active gameplay timing.
      * @param {number} deltaSeconds
      */
     update(deltaSeconds) {
-      if (this.status !== GAME_STATES.PLAYING) {
-        return;
+      if (this.settings.ambientMotion) {
+        this.ambientSeconds += deltaSeconds;
       }
-      this.elapsedSeconds += deltaSeconds;
+
+      if (this.status === GAME_STATES.PLAYING) {
+        this.elapsedSeconds += deltaSeconds;
+      }
     }
   }
 

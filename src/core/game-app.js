@@ -15,7 +15,7 @@
 
   /**
    * Central game initialization system and runtime coordinator.
-   * Connects state, levels, input, canvas rendering, and DOM UI.
+   * Connects state, navigation screens, levels, input, canvas rendering, and DOM UI.
    */
   class GameApp {
     constructor() {
@@ -33,7 +33,7 @@
     }
 
     /**
-     * Initializes all subsystems, loads the initial level, and starts the loop.
+     * Initializes all subsystems, loads the default sector metadata, and opens Main Menu.
      */
     init() {
       const canvas = document.getElementById('game-canvas');
@@ -46,10 +46,15 @@
       this.renderer = new CanvasRenderer(canvas, frame);
 
       this.uiManager = new UiManager({
-        onPrimaryAction: () => this._handlePrimaryAction(),
+        onOpenLevelSelect: () => this.openLevelSelect(),
+        onOpenManual: () => this.openPlayManual(),
+        onOpenSettings: () => this.openSettings(),
+        onOpenMainMenu: () => this.openMainMenu(),
+        onEnterSector: (levelId) => this.enterSector(levelId),
+        onSelectLevel: (levelId) => this.selectLevel(levelId),
         onTogglePause: () => this.togglePause(),
         onReset: () => this.resetLevel(),
-        onSelectLevel: (levelId) => this.selectLevel(levelId)
+        onUpdateSettings: (partial) => this.updateSettings(partial)
       });
 
       this.inputController = new InputController(canvas, {
@@ -61,7 +66,7 @@
 
       const initialLevel = this.levelManager.getCurrentLevel();
       this.state.loadLevel(initialLevel);
-      this.state.setStatus(GAME_STATES.TITLE);
+      this.state.setStatus(GAME_STATES.MAIN_MENU);
 
       this.uiManager.populateLevels(
         this.levelManager.getAllLevels(),
@@ -77,13 +82,58 @@
     }
 
     /**
-     * Starts or resumes active gameplay from TITLE or PAUSED.
+     * Navigates to the Main Menu screen.
      */
-    start() {
-      if (this.state.status === GAME_STATES.TITLE || this.state.status === GAME_STATES.PAUSED) {
-        this.state.setStatus(GAME_STATES.PLAYING);
-        this.uiManager.sync(this.state);
+    openMainMenu() {
+      this.state.setStatus(GAME_STATES.MAIN_MENU);
+      this.uiManager.sync(this.state);
+    }
+
+    /**
+     * Navigates to the Level Selection screen.
+     */
+    openLevelSelect() {
+      this.state.setStatus(GAME_STATES.LEVEL_SELECT);
+      this.uiManager.sync(this.state);
+    }
+
+    /**
+     * Navigates to the Play Manual screen.
+     */
+    openPlayManual() {
+      this.state.setStatus(GAME_STATES.PLAY_MANUAL);
+      this.uiManager.sync(this.state);
+    }
+
+    /**
+     * Navigates to the Settings screen.
+     */
+    openSettings() {
+      this.state.setStatus(GAME_STATES.SETTINGS);
+      this.uiManager.sync(this.state);
+    }
+
+    /**
+     * Loads a sector by ID and transitions to the active stage scaffold.
+     * @param {string} levelId
+     */
+    enterSector(levelId) {
+      const level = this.levelManager.selectLevelById(levelId);
+      if (!level) {
+        return;
       }
+      this.state.loadLevel(level);
+      this.state.setStatus(GAME_STATES.PLAYING);
+      this.uiManager.sync(this.state);
+    }
+
+    /**
+     * Updates user preferences in state and syncs UI.
+     * @param {object} partialSettings
+     */
+    updateSettings(partialSettings) {
+      this.state.updateSettings(partialSettings);
+      this.uiManager.sync(this.state);
     }
 
     /**
@@ -107,7 +157,7 @@
     }
 
     /**
-     * Loads a different sector by ID.
+     * Switches sector from the gameplay HUD selector.
      * @param {string} levelId
      */
     selectLevel(levelId) {
@@ -136,26 +186,40 @@
       window.removeEventListener('resize', this._boundResize);
     }
 
-    _handlePrimaryAction() {
-      this.start();
-    }
-
     _handleAction(action) {
-      if (action === INPUT_ACTIONS.TOGGLE_PAUSE) {
-        if (this.state.status === GAME_STATES.TITLE) {
-          this.start();
-        } else {
+      if (action === INPUT_ACTIONS.BACK) {
+        if (
+          this.state.status === GAME_STATES.LEVEL_SELECT ||
+          this.state.status === GAME_STATES.PLAY_MANUAL ||
+          this.state.status === GAME_STATES.SETTINGS
+        ) {
+          this.openMainMenu();
+        } else if (
+          this.state.status === GAME_STATES.PLAYING ||
+          this.state.status === GAME_STATES.PAUSED
+        ) {
           this.togglePause();
         }
         return;
       }
 
-      if (action === INPUT_ACTIONS.CONFIRM && this.state.status !== GAME_STATES.PLAYING) {
-        this.start();
+      if (action === INPUT_ACTIONS.TOGGLE_PAUSE) {
+        if (this.state.status === GAME_STATES.PLAYING || this.state.status === GAME_STATES.PAUSED) {
+          this.togglePause();
+        }
         return;
       }
 
-      if (action === INPUT_ACTIONS.RESET_LEVEL) {
+      if (action === INPUT_ACTIONS.CONFIRM) {
+        if (this.state.status === GAME_STATES.MAIN_MENU) {
+          this.openLevelSelect();
+        } else if (this.state.status === GAME_STATES.PAUSED) {
+          this.togglePause();
+        }
+        return;
+      }
+
+      if (action === INPUT_ACTIONS.RESET_LEVEL && this.state.status === GAME_STATES.PLAYING) {
         this.resetLevel();
         return;
       }
@@ -192,7 +256,10 @@
 
       this.state.update(deltaSeconds);
       this.renderer.render(this.state);
-      this.uiManager.sync(this.state);
+
+      if (!this.state.isMenuScreen()) {
+        this.uiManager.sync(this.state);
+      }
 
       this._rafId = requestAnimationFrame(this._boundTick);
     }

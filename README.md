@@ -21,6 +21,7 @@ cobalt-astrolobe/
     ├── controls/
     │   └── input-controller.js     # Keyboard & logical-coordinate pointer input normalizer
     ├── rendering/
+    │   ├── menu-backdrop.js        # Animated cobalt mine, stars, particles & astrolabe rings
     │   └── canvas-renderer.js      # High-DPI responsive HTML5 Canvas renderer
     ├── ui/
     │   └── ui-manager.js           # DOM HUD, sector selector, and overlay manager

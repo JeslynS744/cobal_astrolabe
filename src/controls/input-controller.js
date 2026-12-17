@@ -69,6 +69,10 @@
         return;
       }
 
+      if (targetTag === 'BUTTON' && (event.code === 'Enter' || event.code === 'Space')) {
+        return;
+      }
+
       const action = GAME_CONFIG.KEY_BINDINGS[event.code];
       if (!action) {
         return;
