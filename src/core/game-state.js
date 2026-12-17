@@ -1,11 +1,17 @@
 'use strict';
 
 (function registerGameState(namespace) {
-  const { GAME_STATES, DEFAULT_SETTINGS, AstrolabeSystem } = namespace;
+  const {
+    GAME_STATES,
+    DEFAULT_SETTINGS,
+    AstrolabeSystem,
+    TriangulationSystem,
+    MoveBudgetSystem
+  } = namespace;
 
   /**
    * Holds core game lifecycle state, navigation screen state, settings,
-   * active level metadata, and astrolabe ring state.
+   * active level metadata, astrolabe ring state, triangulation state, and move budget.
    */
   class GameState {
     constructor() {
@@ -20,7 +26,9 @@
       this.selectedRingIndex = 0;
       this.hoveredRingIndex = -1;
       this.rings = [];
+      this.budget = MoveBudgetSystem.createState(0);
       this.alignment = AstrolabeSystem.evaluateLevelAlignment([]);
+      this.triangulation = TriangulationSystem.createStateFromLevel(null, []);
       this.settings = { ...DEFAULT_SETTINGS };
       this.pointer = {
         x: null,
@@ -66,7 +74,7 @@
     }
 
     /**
-     * Loads level metadata and initializes altitude rings into state.
+     * Loads level metadata and initializes rings, move budget, and triangulation state.
      * @param {object} levelData
      */
     loadLevel(levelData) {
@@ -75,7 +83,7 @@
     }
 
     /**
-     * Resets runtime counters and astrolabe ring positions for the active level.
+     * Resets runtime counters, move budget, rings, and triangulation state.
      */
     resetCurrentLevel() {
       this.elapsedSeconds = 0;
@@ -85,16 +93,17 @@
       this.hoveredRingIndex = -1;
 
       if (this.activeLevel) {
-        this.moveBudget = this.activeLevel.moveBudget || 12;
-        this.movesRemaining = this.moveBudget;
         this.rings = AstrolabeSystem.createRingsFromLevel(this.activeLevel);
+        this.budget = MoveBudgetSystem.createState(this.activeLevel.moveBudget);
       } else {
-        this.moveBudget = 0;
-        this.movesRemaining = 0;
         this.rings = [];
+        this.budget = MoveBudgetSystem.createState(0);
       }
 
+      this.moveBudget = this.budget.totalBudget;
+      this.movesRemaining = this.budget.remaining;
       this.alignment = AstrolabeSystem.evaluateLevelAlignment(this.rings);
+      this.triangulation = TriangulationSystem.createStateFromLevel(this.activeLevel, this.rings);
     }
 
     /**
@@ -120,17 +129,63 @@
     }
 
     /**
-     * Rotates the target ring (defaults to currently selected) by one fixed increment
-     * and updates level alignment state.
+     * Rotates the target ring if move budget permits, consumes 1 move,
+     * refunds 1 step only on exact-match alignment, and syncs triangulation state.
      * @param {number} direction - +1 for clockwise, -1 for counter-clockwise
      * @param {number} [ringIndex]
-     * @returns {{rotated: boolean, ringIndex: number, newAngle: number|null, direction: number, isAligned: boolean, alignment: object}}
+     * @returns {object}
      */
     rotateRing(direction, ringIndex = this.selectedRingIndex) {
-      const result = AstrolabeSystem.rotateRing(this.rings, ringIndex, direction);
+      if (this.triangulation.isSolved) {
+        return {
+          rotated: false,
+          reason: 'SECTOR_SOLVED',
+          ringIndex,
+          newAngle: this.rings[ringIndex] ? this.rings[ringIndex].currentAngle : null,
+          isAligned: Boolean(this.rings[ringIndex] && this.rings[ringIndex].isAligned),
+          budget: this.budget,
+          alignment: this.alignment
+        };
+      }
+
+      if (!MoveBudgetSystem.canPerformMove(this.budget)) {
+        const blockedBudget = MoveBudgetSystem.consumeMove(this.budget, false, false);
+        return {
+          rotated: false,
+          reason: 'BUDGET_EXHAUSTED',
+          ringIndex,
+          newAngle: this.rings[ringIndex] ? this.rings[ringIndex].currentAngle : null,
+          isAligned: Boolean(this.rings[ringIndex] && this.rings[ringIndex].isAligned),
+          budget: blockedBudget,
+          alignment: this.alignment
+        };
+      }
+
+      const targetRing = this.rings[ringIndex];
+      const wasAlignedBefore = Boolean(targetRing && targetRing.isAligned);
+      const rotateResult = AstrolabeSystem.rotateRing(this.rings, ringIndex, direction);
+
+      if (!rotateResult.rotated) {
+        return {
+          ...rotateResult,
+          reason: 'INVALID_ROTATION',
+          budget: this.budget,
+          alignment: this.alignment
+        };
+      }
+
+      const budgetResult = MoveBudgetSystem.consumeMove(
+        this.budget,
+        rotateResult.isAligned,
+        wasAlignedBefore
+      );
+      this.movesRemaining = this.budget.remaining;
       this.alignment = AstrolabeSystem.evaluateLevelAlignment(this.rings);
+      TriangulationSystem.syncStarMatches(this.triangulation, this.rings);
+
       return {
-        ...result,
+        ...rotateResult,
+        budget: budgetResult,
         alignment: this.alignment
       };
     }
@@ -141,7 +196,18 @@
      */
     checkAlignment() {
       this.alignment = AstrolabeSystem.evaluateLevelAlignment(this.rings);
+      TriangulationSystem.syncStarMatches(this.triangulation, this.rings);
       return this.alignment;
+    }
+
+    /**
+     * Validates star-bearing triangulation against the sector's reference stars.
+     * @returns {object}
+     */
+    confirmTriangulation() {
+      const result = TriangulationSystem.validateTriangulation(this.triangulation, this.rings);
+      this.alignment = AstrolabeSystem.evaluateLevelAlignment(this.rings);
+      return result;
     }
 
     /**
@@ -177,7 +243,7 @@
     }
 
     /**
-     * Advances ambient backdrop timing, active stage timing, and ring visuals.
+     * Advances ambient backdrop timing, active stage timing, and feedback timers.
      * @param {number} deltaSeconds
      */
     update(deltaSeconds) {
@@ -188,6 +254,8 @@
       if (this.status === GAME_STATES.PLAYING) {
         this.elapsedSeconds += deltaSeconds;
         AstrolabeSystem.updateVisuals(this.rings, deltaSeconds);
+        TriangulationSystem.updateVisuals(this.triangulation, deltaSeconds);
+        MoveBudgetSystem.updateVisuals(this.budget, deltaSeconds);
       }
     }
   }

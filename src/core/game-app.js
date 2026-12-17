@@ -55,6 +55,8 @@
         onOpenMainMenu: () => this.openMainMenu(),
         onEnterSector: (levelId) => this.enterSector(levelId),
         onSelectLevel: (levelId) => this.selectLevel(levelId),
+        onNextSector: () => this.nextSector(),
+        onTriangulate: () => this.confirmTriangulation(),
         onTogglePause: () => this.togglePause(),
         onReset: () => this.resetLevel(),
         onUpdateSettings: (partial) => this.updateSettings(partial)
@@ -179,6 +181,32 @@
     }
 
     /**
+     * Advances to the next registered sector.
+     */
+    nextSector() {
+      const next = this.levelManager.nextLevel();
+      if (!next) {
+        return;
+      }
+      this._clearDrag();
+      this.state.loadLevel(next);
+      this.state.setStatus(GAME_STATES.PLAYING);
+      this.uiManager.sync(this.state);
+    }
+
+    /**
+     * Validates star-bearing triangulation against current ring alignments.
+     */
+    confirmTriangulation() {
+      if (this.state.status !== GAME_STATES.PLAYING) {
+        return;
+      }
+      this.state.recordInputAction(INPUT_ACTIONS.CONFIRM_ALIGNMENT);
+      this.state.confirmTriangulation();
+      this.uiManager.sync(this.state);
+    }
+
+    /**
      * Cleanly tears down listeners and animation loop.
      */
     destroy() {
@@ -225,7 +253,7 @@
         } else if (this.state.status === GAME_STATES.PAUSED) {
           this.togglePause();
         } else if (this.state.status === GAME_STATES.PLAYING) {
-          this.state.recordInputAction(action);
+          this.confirmTriangulation();
         }
         return;
       }
