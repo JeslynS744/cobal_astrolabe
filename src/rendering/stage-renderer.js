@@ -222,9 +222,9 @@
       // 1. Stationary Cobalt-Alloy Mater Chassis
       this._drawMaterChassis(ctx, THEME);
 
-      // 2. Target Star Bearing Markers along the outer rim
+      // 2. Subtle reference sky glints + illuminated lock beacons upon exact alignment
       rings.forEach((ring, index) => {
-        this._drawTargetMarker(ctx, ring.targetBearing, index === 0 ? 228 : 228, index);
+        this._drawBearingBeacon(ctx, ring, 232, index, time);
       });
 
       // 3. Two Altitude Rings initially (Outer & Inner), driven purely by GameState
@@ -233,7 +233,9 @@
       ringSpecs.forEach((spec, index) => {
         const ringData = rings[index] || {
           visualAngle: index === 0 ? 30 : 255,
+          isAligned: false,
           feedbackTimer: 0,
+          alignFlashTimer: 0,
           lastDirection: 0
         };
         const isSelected = gameState.selectedRingIndex === index;
@@ -246,7 +248,9 @@
           angleDeg: typeof ringData.visualAngle === 'number' ? ringData.visualAngle : ringData.currentAngle,
           isSelected,
           isHovered,
+          isAligned: Boolean(ringData.isAligned),
           feedbackTimer: ringData.feedbackTimer || 0,
+          alignFlashTimer: ringData.alignFlashTimer || 0,
           lastDirection: ringData.lastDirection || 0,
           accent,
           time
@@ -345,23 +349,44 @@
       });
     }
 
-    _drawTargetMarker(ctx, bearingDeg, radius, index) {
+    _drawBearingBeacon(ctx, ring, chassisRadius, index, time) {
       const { THEME } = GAME_CONFIG;
-      const rad = ((bearingDeg - 90) * Math.PI) / 180;
-      const mx = Math.cos(rad) * (radius + 2);
-      const my = Math.sin(rad) * (radius + 2);
+      const rad = ((ring.targetBearing - 90) * Math.PI) / 180;
+      const color = index === 0 ? THEME.GOLD_BRIGHT : THEME.COBALT_CYAN;
+
+      if (!ring.isAligned) {
+        // Faint sky reference glint outside the chassis (non-spoiling astronomical cue)
+        const gx = Math.cos(rad) * (chassisRadius + 22);
+        const gy = Math.sin(rad) * (chassisRadius + 22);
+        const shimmer = 0.28 + 0.14 * Math.sin(time * 2 + index);
+
+        ctx.save();
+        ctx.fillStyle = index === 0
+          ? `rgba(240, 201, 125, ${shimmer.toFixed(3)})`
+          : `rgba(56, 189, 248, ${shimmer.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
+
+      // Exact-match lock beacon illuminated on the chassis rim
+      const mx = Math.cos(rad) * (chassisRadius - 4);
+      const my = Math.sin(rad) * (chassisRadius - 4);
 
       ctx.save();
       ctx.translate(mx, my);
       ctx.rotate(rad + Math.PI * 0.5);
 
-      // Subtle diamond star-bearing marker on outer rim
-      ctx.fillStyle = index === 0 ? THEME.GOLD_BRIGHT : THEME.COBALT_CYAN;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(0, -8);
-      ctx.lineTo(5, 0);
-      ctx.lineTo(0, 8);
-      ctx.lineTo(-5, 0);
+      ctx.moveTo(0, -10);
+      ctx.lineTo(6.5, 0);
+      ctx.lineTo(0, 10);
+      ctx.lineTo(-6.5, 0);
       ctx.closePath();
       ctx.fill();
 
@@ -370,14 +395,36 @@
 
     _drawAltitudeRing(
       ctx,
-      { radius, bandWidth, angleDeg, isSelected, isHovered, feedbackTimer, lastDirection, accent, time }
+      {
+        radius,
+        bandWidth,
+        angleDeg,
+        isSelected,
+        isHovered,
+        isAligned,
+        feedbackTimer,
+        alignFlashTimer,
+        lastDirection,
+        accent,
+        time
+      }
     ) {
       const angleRad = ((angleDeg - 90) * Math.PI) / 180;
 
       ctx.save();
 
-      // Hover or selection halo
-      if (isSelected) {
+      // Exact-alignment lock aura
+      if (isAligned) {
+        const alignAlpha = 0.34 + 0.08 * Math.sin(time * 3);
+        ctx.strokeStyle =
+          accent === GAME_CONFIG.THEME.GOLD_WARM
+            ? `rgba(240, 201, 125, ${alignAlpha.toFixed(3)})`
+            : `rgba(56, 189, 248, ${alignAlpha.toFixed(3)})`;
+        ctx.lineWidth = bandWidth + 12;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (isSelected) {
         const glowAlpha = 0.25 + 0.1 * Math.sin(time * 2.2) + feedbackTimer * 0.22;
         ctx.strokeStyle = `rgba(96, 165, 250, ${Math.min(0.65, glowAlpha).toFixed(3)})`;
         ctx.lineWidth = bandWidth + 10;
@@ -392,25 +439,48 @@
         ctx.stroke();
       }
 
-      // Faint sighting hairline from center through the ring's current bearing
-      ctx.strokeStyle = feedbackTimer > 0
-        ? `rgba(240, 201, 125, ${(0.25 + feedbackTimer * 0.45).toFixed(3)})`
-        : 'rgba(148, 163, 184, 0.22)';
-      ctx.lineWidth = feedbackTimer > 0 ? 1.5 : 1;
-      ctx.setLineDash([4, 5]);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(angleRad) * (radius + 24), Math.sin(angleRad) * (radius + 24));
-      ctx.stroke();
-      ctx.setLineDash([]);
+      // Expanding pulse ring when exact match is newly achieved
+      if (alignFlashTimer > 0) {
+        const expand = (1 - alignFlashTimer) * 20;
+        ctx.strokeStyle = `rgba(240, 201, 125, ${(alignFlashTimer * 0.8).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + bandWidth * 0.5 + expand, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Sighting hairline / illuminated lock beam from center through the ring's bearing
+      if (isAligned) {
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(angleRad) * 228, Math.sin(angleRad) * 228);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.strokeStyle =
+          feedbackTimer > 0
+            ? `rgba(240, 201, 125, ${(0.25 + feedbackTimer * 0.45).toFixed(3)})`
+            : 'rgba(148, 163, 184, 0.22)';
+        ctx.lineWidth = feedbackTimer > 0 ? 1.5 : 1;
+        ctx.setLineDash([4, 5]);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(angleRad) * (radius + 24), Math.sin(angleRad) * (radius + 24));
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
 
       ctx.rotate(angleRad);
 
       // Metallic cobalt-alloy ring body
       const metalGrad = ctx.createLinearGradient(-radius, -radius, radius, radius);
-      metalGrad.addColorStop(0, '#5a77ab');
-      metalGrad.addColorStop(0.45, '#1e3563');
-      metalGrad.addColorStop(1, '#445f91');
+      metalGrad.addColorStop(0, isAligned ? '#6f92cf' : '#5a77ab');
+      metalGrad.addColorStop(0.45, isAligned ? '#234482' : '#1e3563');
+      metalGrad.addColorStop(1, isAligned ? '#587bb8' : '#445f91');
 
       ctx.strokeStyle = metalGrad;
       ctx.lineWidth = bandWidth;
@@ -431,12 +501,14 @@
       }
 
       // Outer and inner bevel strokes
-      ctx.strokeStyle = isSelected
-        ? 'rgba(240, 201, 125, 0.78)'
-        : isHovered
-          ? 'rgba(148, 163, 184, 0.65)'
-          : 'rgba(203, 213, 225, 0.42)';
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = isAligned
+        ? accent
+        : isSelected
+          ? 'rgba(240, 201, 125, 0.78)'
+          : isHovered
+            ? 'rgba(148, 163, 184, 0.65)'
+            : 'rgba(203, 213, 225, 0.42)';
+      ctx.lineWidth = isAligned ? 1.8 : 1.3;
       ctx.beginPath();
       ctx.arc(0, 0, radius + bandWidth * 0.5, 0, Math.PI * 2);
       ctx.stroke();
@@ -462,9 +534,9 @@
       }
 
       // Sightline Alignment Marker at local +X (0 deg in rotated frame)
-      if (feedbackTimer > 0) {
+      if (isAligned || feedbackTimer > 0) {
         ctx.shadowColor = accent;
-        ctx.shadowBlur = 14 * feedbackTimer;
+        ctx.shadowBlur = isAligned ? 16 : 14 * feedbackTimer;
       }
       ctx.fillStyle = accent;
       ctx.beginPath();

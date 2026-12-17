@@ -38,6 +38,7 @@
         gameplayHud: document.getElementById('ui-gameplay-hud'),
         movesValue: document.getElementById('ui-moves-value'),
         movesBar: document.getElementById('ui-moves-bar'),
+        alignmentBadge: document.getElementById('ui-alignment-badge'),
         objectiveText: document.getElementById('ui-objective-text'),
         starChartSvg: document.getElementById('ui-star-chart-svg'),
         starTargets: document.getElementById('ui-star-targets'),
@@ -211,7 +212,8 @@
         movesRemaining,
         dawnProgress,
         rings,
-        gameState.selectedRingIndex
+        gameState.selectedRingIndex,
+        gameState.alignment
       );
 
       this.elements.settingParticles.checked = settings.particlesEnabled;
@@ -234,7 +236,8 @@
       movesRemaining,
       dawnProgress,
       rings,
-      selectedRingIndex
+      selectedRingIndex,
+      alignment
     ) {
       const safeBudget = Math.max(moveBudget || 0, 1);
       const movePercent = Math.max(0, Math.min(100, (movesRemaining / safeBudget) * 100));
@@ -250,13 +253,20 @@
         this.elements.objectiveText.textContent = activeLevel.objective;
       }
 
+      if (alignment) {
+        this.elements.alignmentBadge.textContent = alignment.allAligned
+          ? 'ALL ALIGNED'
+          : `${alignment.alignedCount} / ${alignment.totalRings} ALIGNED`;
+        this.elements.alignmentBadge.classList.toggle('is-aligned', alignment.allAligned);
+      }
+
       this._syncStarReference(rings, selectedRingIndex);
     }
 
     _syncStarReference(rings, selectedRingIndex) {
       const list = Array.isArray(rings) ? rings : [];
       const cacheKey =
-        list.map((r) => `${r.id}:${r.currentAngle}:${r.targetBearing}`).join('|') +
+        list.map((r) => `${r.id}:${r.currentAngle}:${r.targetBearing}:${r.isAligned}`).join('|') +
         `|sel:${selectedRingIndex}`;
       if (cacheKey === this._lastStarReferenceKey) {
         return;
@@ -308,14 +318,28 @@
         ray.setAttribute('x2', sx.toFixed(1));
         ray.setAttribute('y2', sy.toFixed(1));
         ray.setAttribute('stroke', color);
-        ray.setAttribute('stroke-width', '1.4');
-        ray.setAttribute('stroke-dasharray', '3 2');
+        ray.setAttribute('stroke-width', ring.isAligned ? '2' : '1.2');
+        if (!ring.isAligned) {
+          ray.setAttribute('stroke-dasharray', '3 2');
+          ray.setAttribute('opacity', '0.7');
+        }
         svg.appendChild(ray);
+
+        if (ring.isAligned) {
+          const halo = document.createElementNS(svgNs, 'circle');
+          halo.setAttribute('cx', sx.toFixed(1));
+          halo.setAttribute('cy', sy.toFixed(1));
+          halo.setAttribute('r', '7.5');
+          halo.setAttribute('fill', 'none');
+          halo.setAttribute('stroke', color);
+          halo.setAttribute('stroke-width', '1.4');
+          svg.appendChild(halo);
+        }
 
         const star = document.createElementNS(svgNs, 'circle');
         star.setAttribute('cx', sx.toFixed(1));
         star.setAttribute('cy', sy.toFixed(1));
-        star.setAttribute('r', '4.2');
+        star.setAttribute('r', ring.isAligned ? '4.8' : '3.8');
         star.setAttribute('fill', color);
         svg.appendChild(star);
 
@@ -323,6 +347,9 @@
         item.className = 'bearing-list__item';
         if (index === selectedRingIndex) {
           item.classList.add('is-active');
+        }
+        if (ring.isAligned) {
+          item.classList.add('is-aligned');
         }
 
         const labelWrap = document.createElement('span');
@@ -340,8 +367,7 @@
         const angleText = document.createElement('span');
         angleText.className = 'bearing-list__angle';
         const curStr = String(ring.currentAngle).padStart(3, '0');
-        const tgtStr = String(ring.targetBearing).padStart(3, '0');
-        angleText.textContent = `${curStr}° / ${tgtStr}°`;
+        angleText.textContent = ring.isAligned ? `${curStr}° • LOCK` : `${curStr}° • ???`;
 
         item.append(labelWrap, angleText);
         targetsEl.appendChild(item);
