@@ -1,11 +1,12 @@
 'use strict';
 
 (function registerCanvasRenderer(namespace) {
-  const { GAME_CONFIG } = namespace;
+  const { GAME_CONFIG, MenuBackdrop } = namespace;
 
   /**
    * Handles high-DPI HTML5 Canvas sizing and visual rendering of the game stage.
-   * Currently renders the astrolabe calibration scaffold while puzzle mechanics are pending.
+   * Delegates menu/landing visuals to MenuBackdrop and renders the stage scaffold
+   * during gameplay.
    */
   class CanvasRenderer {
     /**
@@ -19,6 +20,7 @@
       this.logicalWidth = GAME_CONFIG.LOGICAL_WIDTH;
       this.logicalHeight = GAME_CONFIG.LOGICAL_HEIGHT;
       this.pixelRatio = 1;
+      this.menuBackdrop = new MenuBackdrop();
     }
 
     /**
@@ -53,15 +55,19 @@
       ctx.save();
       ctx.scale(scaleX, scaleY);
 
-      this._drawBackground(ctx);
-      this._drawAstrolabeScaffold(ctx, gameState);
-      this._drawStageHeader(ctx, gameState);
-      this._drawPointerReticle(ctx, gameState);
+      if (gameState.isMenuScreen()) {
+        this.menuBackdrop.render(ctx, gameState);
+      } else {
+        this._drawStageBackground(ctx);
+        this._drawAstrolabeScaffold(ctx, gameState);
+        this._drawStageHeader(ctx, gameState);
+        this._drawPointerReticle(ctx, gameState);
+      }
 
       ctx.restore();
     }
 
-    _drawBackground(ctx) {
+    _drawStageBackground(ctx) {
       const { THEME } = GAME_CONFIG;
       const gradient = ctx.createRadialGradient(
         this.logicalWidth * 0.5,
@@ -71,13 +77,12 @@
         this.logicalHeight * 0.5,
         this.logicalWidth * 0.65
       );
-      gradient.addColorStop(0, THEME.BACKGROUND_SECONDARY);
-      gradient.addColorStop(1, THEME.BACKGROUND_PRIMARY);
+      gradient.addColorStop(0, THEME.NAVY_MID);
+      gradient.addColorStop(1, THEME.NAVY_ABYSS);
 
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, this.logicalWidth, this.logicalHeight);
 
-      // Subtle architectural coordinate grid
       ctx.strokeStyle = THEME.GRID_LINE;
       ctx.lineWidth = 1;
       const step = 40;
@@ -103,12 +108,11 @@
       ctx.save();
       ctx.translate(cx, cy);
 
-      // Outer astrolabe rings (decorative stage scaffold, no puzzle logic)
       const radii = [210, 165, 115];
       radii.forEach((radius, index) => {
         ctx.save();
         ctx.rotate(index % 2 === 0 ? angle : -angle * 0.7);
-        ctx.strokeStyle = index === 1 ? THEME.ACCENT_BRASS : THEME.ACCENT_COBALT_SOFT;
+        ctx.strokeStyle = index === 1 ? THEME.GOLD_WARM : 'rgba(96, 165, 250, 0.25)';
         ctx.lineWidth = index === 0 ? 2 : 1.5;
         ctx.setLineDash(index === 2 ? [8, 8] : []);
         ctx.beginPath();
@@ -117,7 +121,6 @@
         ctx.restore();
       });
 
-      // Cardinal axis hairlines
       ctx.strokeStyle = 'rgba(212, 166, 86, 0.25)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -127,7 +130,6 @@
       ctx.lineTo(0, 240);
       ctx.stroke();
 
-      // Center stage readout
       ctx.fillStyle = THEME.TEXT_PRIMARY;
       ctx.font = '600 20px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
@@ -152,7 +154,7 @@
       }
 
       ctx.save();
-      ctx.fillStyle = THEME.ACCENT_BRASS;
+      ctx.fillStyle = THEME.GOLD_WARM;
       ctx.font = '600 13px "Cascadia Code", "Consolas", monospace';
       ctx.textAlign = 'left';
       ctx.fillText(`SECTOR ${level.code} // ${level.title.toUpperCase()}`, 32, 40);
@@ -171,7 +173,7 @@
 
       const { THEME } = GAME_CONFIG;
       ctx.save();
-      ctx.strokeStyle = pointer.isDown ? THEME.ACCENT_BRASS : THEME.ACCENT_COBALT;
+      ctx.strokeStyle = pointer.isDown ? THEME.GOLD_WARM : THEME.COBALT_BRIGHT;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(pointer.x, pointer.y, pointer.isDown ? 12 : 16, 0, Math.PI * 2);

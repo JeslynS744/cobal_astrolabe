@@ -18,6 +18,7 @@
 
   <!-- Controls, Rendering, and UI -->
   <script defer src="src/controls/input-controller.js"></script>
+  <script defer src="src/rendering/menu-backdrop.js"></script>
   <script defer src="src/rendering/canvas-renderer.js"></script>
   <script defer src="src/ui/ui-manager.js"></script>
 
@@ -26,9 +27,9 @@
   <script defer src="src/main.js"></script>
 </head>
 <body>
-  <div class="app-shell" id="app-shell">
-    <!-- Top HUD Bar -->
-    <header class="hud-bar" aria-label="Game Status">
+  <div class="app-shell is-menu-mode" id="app-shell">
+    <!-- Top HUD Bar (shown during active stage / pause) -->
+    <header class="hud-bar" id="ui-hud-bar" aria-label="Game Status">
       <div class="hud-bar__brand">
         <span class="hud-bar__code">G1108</span>
         <h1 class="hud-bar__title">Cobalt Astrolabe</h1>
@@ -54,25 +55,202 @@
         <select class="ui-select" id="ui-level-select" title="Select Sector"></select>
         <button class="ui-btn ui-btn--secondary" id="ui-pause-btn" type="button">Pause</button>
         <button class="ui-btn ui-btn--secondary" id="ui-reset-btn" type="button">Reset</button>
+        <button class="ui-btn ui-btn--secondary" id="ui-hud-menu-btn" type="button">Menu</button>
       </div>
     </header>
 
-    <!-- Main Responsive Canvas Stage -->
+    <!-- Main Responsive 16:9 Canvas Stage -->
     <main class="game-stage" id="game-stage">
       <div class="canvas-frame" id="canvas-frame">
-        <canvas id="game-canvas" aria-label="G1108 Cobalt Astrolabe Canvas"></canvas>
+        <canvas id="game-canvas" aria-label="Cobalt Astrolabe Stage Canvas"></canvas>
 
-        <!-- Title / Pause Overlay (UI Layer) -->
-        <section class="stage-overlay" id="ui-overlay" aria-live="polite">
-          <div class="overlay-card">
-            <p class="overlay-card__eyebrow" id="ui-overlay-eyebrow">SECTOR ARCHITECTURE READY</p>
-            <h2 class="overlay-card__title" id="ui-overlay-title">G1108: Cobalt Astrolabe</h2>
-            <p class="overlay-card__subtitle" id="ui-overlay-subtitle">
-              Modular engine initialized. Puzzle mechanics are not yet implemented.
+        <!-- Screen 1: Main Menu -->
+        <section class="screen-layer screen-layer--menu" id="ui-main-menu" aria-label="Main Menu">
+          <div class="menu-hero">
+            <div class="menu-emblem" aria-hidden="true">
+              <span class="menu-emblem__line"></span>
+              <span class="menu-emblem__glyph">◆</span>
+              <span class="menu-emblem__line"></span>
+            </div>
+
+            <p class="menu-hero__eyebrow">G1108 // SUBTERRANEAN OBSERVATORY</p>
+            <h2 class="menu-hero__title">COBALT ASTROLABE</h2>
+            <p class="menu-hero__tagline">
+              Chart the sunken star-shafts beneath the ancient cobalt veins.
             </p>
-            <div class="overlay-card__actions">
-              <button class="ui-btn ui-btn--primary" id="ui-primary-action-btn" type="button">
-                Initialize Stage
+
+            <nav class="menu-nav" aria-label="Primary Menu">
+              <button class="menu-btn menu-btn--primary" id="ui-menu-play-btn" type="button">
+                <span class="menu-btn__label">Play</span>
+                <span class="menu-btn__hint">Select Sector</span>
+              </button>
+              <button class="menu-btn menu-btn--secondary" id="ui-menu-manual-btn" type="button">
+                <span class="menu-btn__label">Play Manual</span>
+                <span class="menu-btn__hint">Field Guide</span>
+              </button>
+              <button class="menu-btn menu-btn--secondary" id="ui-menu-settings-btn" type="button">
+                <span class="menu-btn__label">Settings</span>
+                <span class="menu-btn__hint">Visuals &amp; Audio</span>
+              </button>
+            </nav>
+
+            <p class="menu-hero__footnote">
+              BUILD 0.2.0 &bull; USE MOUSE OR <kbd>ENTER</kbd> TO BEGIN
+            </p>
+          </div>
+        </section>
+
+        <!-- Screen 2: Level Selection (Navigation Placeholder) -->
+        <section
+          class="screen-layer screen-layer--panel is-hidden"
+          id="ui-level-select-screen"
+          aria-label="Level Selection"
+        >
+          <div class="panel-card panel-card--wide">
+            <header class="panel-card__header">
+              <div>
+                <p class="panel-card__eyebrow">NAVIGATION // SECTOR CHART</p>
+                <h2 class="panel-card__title">Level Selection</h2>
+              </div>
+              <button class="ui-btn ui-btn--ghost" id="ui-levels-back-btn" type="button">
+                &larr; Main Menu
+              </button>
+            </header>
+
+            <p class="panel-card__lead">
+              Choose an observatory sector below. Puzzle mechanics are queued for the next milestone;
+              selecting a sector opens its calibration stage scaffold.
+            </p>
+
+            <div class="sector-grid" id="ui-sector-grid"></div>
+          </div>
+        </section>
+
+        <!-- Screen 3: Play Manual -->
+        <section
+          class="screen-layer screen-layer--panel is-hidden"
+          id="ui-manual-screen"
+          aria-label="Play Manual"
+        >
+          <div class="panel-card panel-card--wide">
+            <header class="panel-card__header">
+              <div>
+                <p class="panel-card__eyebrow">CODEX // EXPEDITION BRIEFING</p>
+                <h2 class="panel-card__title">Play Manual</h2>
+              </div>
+              <button class="ui-btn ui-btn--ghost" id="ui-manual-back-btn" type="button">
+                &larr; Main Menu
+              </button>
+            </header>
+
+            <div class="manual-grid">
+              <article class="manual-block">
+                <h3>1. The Cobalt Mines</h3>
+                <p>
+                  Deep beneath the observatory crust lie crystalline cobalt caverns synced with
+                  celestial astrolabes. Your objective will be to align subterranean instruments
+                  and clear each sector.
+                </p>
+              </article>
+
+              <article class="manual-block">
+                <h3>2. Desktop Controls</h3>
+                <ul class="manual-list">
+                  <li><kbd>Arrow Keys</kbd> / <kbd>WASD</kbd> — Directional puzzle input</li>
+                  <li><kbd>Mouse Pointer</kbd> — Interact with astrolabe dials &amp; UI</li>
+                  <li><kbd>Space</kbd> / <kbd>P</kbd> — Pause or resume active sector</li>
+                  <li><kbd>R</kbd> — Reset current sector</li>
+                  <li><kbd>Esc</kbd> — Return to previous menu</li>
+                </ul>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- Screen 4: Settings -->
+        <section
+          class="screen-layer screen-layer--panel is-hidden"
+          id="ui-settings-screen"
+          aria-label="Settings"
+        >
+          <div class="panel-card">
+            <header class="panel-card__header">
+              <div>
+                <p class="panel-card__eyebrow">INSTRUMENT // PREFERENCES</p>
+                <h2 class="panel-card__title">Settings</h2>
+              </div>
+              <button class="ui-btn ui-btn--ghost" id="ui-settings-back-btn" type="button">
+                &larr; Main Menu
+              </button>
+            </header>
+
+            <div class="settings-list">
+              <label class="setting-row" for="ui-setting-particles">
+                <span class="setting-row__info">
+                  <strong>Cobalt Mine Particles</strong>
+                  <small>Toggle drifting glowing cobalt motes in the cavern backdrop</small>
+                </span>
+                <input class="ui-toggle" id="ui-setting-particles" type="checkbox" checked>
+              </label>
+
+              <label class="setting-row" for="ui-setting-motion">
+                <span class="setting-row__info">
+                  <strong>Starfield &amp; Astrolabe Motion</strong>
+                  <small>Animate twinkling stars and rotating celestial rings</small>
+                </span>
+                <input class="ui-toggle" id="ui-setting-motion" type="checkbox" checked>
+              </label>
+
+              <label class="setting-row" for="ui-setting-telemetry">
+                <span class="setting-row__info">
+                  <strong>Stage Telemetry Readout</strong>
+                  <small>Display logical coordinates and input diagnostics in gameplay footer</small>
+                </span>
+                <input class="ui-toggle" id="ui-setting-telemetry" type="checkbox" checked>
+              </label>
+
+              <div class="setting-row setting-row--range">
+                <span class="setting-row__info">
+                  <strong>Master Audio Volume</strong>
+                  <small>Reserved for upcoming subterranean ambience &amp; chimes</small>
+                </span>
+                <div class="range-control">
+                  <input
+                    class="ui-range"
+                    id="ui-setting-volume"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="75"
+                  >
+                  <span class="range-control__value" id="ui-setting-volume-value">75%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Screen 5: Pause Overlay (shown only during PAUSED state) -->
+        <section
+          class="screen-layer screen-layer--pause is-hidden"
+          id="ui-pause-overlay"
+          aria-live="polite"
+        >
+          <div class="panel-card panel-card--compact">
+            <p class="panel-card__eyebrow">SIMULATION PAUSED</p>
+            <h2 class="panel-card__title" id="ui-pause-title">Sector Paused</h2>
+            <p class="panel-card__lead">
+              Press <kbd>Space</kbd>, <kbd>P</kbd>, or choose an option below.
+            </p>
+            <div class="pause-actions">
+              <button class="menu-btn menu-btn--primary" id="ui-resume-btn" type="button">
+                <span class="menu-btn__label">Resume Stage</span>
+              </button>
+              <button class="menu-btn menu-btn--secondary" id="ui-pause-levels-btn" type="button">
+                <span class="menu-btn__label">Level Selection</span>
+              </button>
+              <button class="menu-btn menu-btn--secondary" id="ui-pause-menu-btn" type="button">
+                <span class="menu-btn__label">Main Menu</span>
               </button>
             </div>
           </div>
@@ -80,16 +258,16 @@
       </div>
     </main>
 
-    <!-- Footer Controls Legend -->
-    <footer class="status-bar" aria-label="Controls and System Info">
+    <!-- Footer Controls Legend (shown during active stage / pause) -->
+    <footer class="status-bar" id="ui-status-bar" aria-label="Controls and System Info">
       <div class="status-bar__hints">
         <span><kbd>Space</kbd> / <kbd>P</kbd> Pause</span>
         <span><kbd>R</kbd> Reset</span>
+        <span><kbd>Esc</kbd> Main Menu</span>
         <span><kbd>Arrow Keys</kbd> / <kbd>WASD</kbd> Input Ready</span>
-        <span><kbd>Pointer</kbd> Stage Tracking</span>
       </div>
       <div class="status-bar__telemetry" id="ui-telemetry-label">
-        Logical: 1280×720 | Pointer: --
+        Logical: 1280x720 | Pointer: --
       </div>
     </footer>
   </div>
