@@ -5,7 +5,7 @@
 
   /**
    * Holds core game lifecycle state, navigation screen state, settings,
-   * active level metadata, and timing.
+   * active level metadata, and visual layout stubs.
    */
   class GameState {
     constructor() {
@@ -14,6 +14,11 @@
       this.elapsedSeconds = 0;
       this.ambientSeconds = 0;
       this.lastAction = null;
+      this.moveBudget = 0;
+      this.movesRemaining = 0;
+      this.dawnProgress = 0;
+      this.selectedRingIndex = 0;
+      this.rings = [];
       this.settings = { ...DEFAULT_SETTINGS };
       this.pointer = {
         x: null,
@@ -59,25 +64,41 @@
     }
 
     /**
-     * Loads level metadata into state and resets per-run counters.
+     * Loads level metadata and visual ring stubs into state.
      * @param {object} levelData
      */
     loadLevel(levelData) {
       this.activeLevel = levelData ? { ...levelData } : null;
-      this.elapsedSeconds = 0;
-      this.lastAction = null;
+      this.resetCurrentLevel();
     }
 
     /**
-     * Resets runtime counters for the active level.
+     * Resets runtime counters and visual ring positions for the active level.
      */
     resetCurrentLevel() {
       this.elapsedSeconds = 0;
       this.lastAction = null;
+      this.dawnProgress = 0;
+      this.selectedRingIndex = 0;
+
+      if (this.activeLevel) {
+        this.moveBudget = this.activeLevel.moveBudget || 12;
+        this.movesRemaining = this.moveBudget;
+        this.rings = Array.isArray(this.activeLevel.rings)
+          ? this.activeLevel.rings.map((ring) => ({
+              ...ring,
+              currentAngle: ring.initialAngle
+            }))
+          : [];
+      } else {
+        this.moveBudget = 0;
+        this.movesRemaining = 0;
+        this.rings = [];
+      }
     }
 
     /**
-     * Records a normalized input action for future puzzle dispatch.
+     * Records a normalized input action for telemetry/future puzzle dispatch.
      * @param {string} action
      */
     recordInputAction(action) {
@@ -101,7 +122,7 @@
     }
 
     /**
-     * Advances ambient backdrop timing and active gameplay timing.
+     * Advances ambient backdrop timing and active stage timing.
      * @param {number} deltaSeconds
      */
     update(deltaSeconds) {

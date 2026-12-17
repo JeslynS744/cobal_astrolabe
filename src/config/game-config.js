@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Shared namespace for G1108: Cobalt Astrolabe.
+ * Shared namespace for Cobalt Astrolabe.
  * Structured without bundler dependencies so the project runs cleanly via
  * both local HTTP servers and direct file:// opening.
  */
@@ -38,8 +38,7 @@ window.CobaltAstrolabe = window.CobaltAstrolabe || {};
 
   const GAME_CONFIG = Object.freeze({
     TITLE: 'COBALT ASTROLABE',
-    SUBTITLE_CODE: 'G1108',
-    VERSION: '0.2.0-menu',
+    VERSION: '0.3.0-stage',
     LOGICAL_WIDTH: 1280,
     LOGICAL_HEIGHT: 720,
     MAX_DELTA_SECONDS: 0.05,

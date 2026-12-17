@@ -2,33 +2,78 @@
 
 (function registerLevelRegistry(namespace) {
   /**
-   * Placeholder sector/level metadata catalog.
-   * Puzzle board layouts and win conditions will be added in later phases.
+   * Static sector metadata and initial visual layout stubs.
+   * Each sector starts with two altitude rings; full puzzle logic will be added next.
    */
   const LEVEL_REGISTRY = Object.freeze([
     Object.freeze({
       id: 'sector-01',
       code: '01',
       title: 'Meridian Calibration',
-      subtitle: 'Scaffold Sector — Mechanics Pending',
-      gridColumns: 6,
-      gridRows: 6
+      subtitle: 'Upper Cobalt Shaft — Visual Layout',
+      objective: 'Align the two cobalt-alloy altitude rings to match the target star bearings before dawn.',
+      moveBudget: 12,
+      dawnDurationSeconds: 120,
+      rings: Object.freeze([
+        Object.freeze({
+          id: 'outer',
+          label: 'Outer Ring',
+          initialAngle: 35,
+          targetBearing: 135
+        }),
+        Object.freeze({
+          id: 'inner',
+          label: 'Inner Ring',
+          initialAngle: 250,
+          targetBearing: 45
+        })
+      ])
     }),
     Object.freeze({
       id: 'sector-02',
       code: '02',
       title: 'Vernal Declination',
-      subtitle: 'Scaffold Sector — Mechanics Pending',
-      gridColumns: 7,
-      gridRows: 7
+      subtitle: 'Deep Vein Gallery — Visual Layout',
+      objective: 'Align both altitude rings within the move budget while guarding against magnetic tremors.',
+      moveBudget: 14,
+      dawnDurationSeconds: 110,
+      rings: Object.freeze([
+        Object.freeze({
+          id: 'outer',
+          label: 'Outer Ring',
+          initialAngle: 310,
+          targetBearing: 90
+        }),
+        Object.freeze({
+          id: 'inner',
+          label: 'Inner Ring',
+          initialAngle: 120,
+          targetBearing: 225
+        })
+      ])
     }),
     Object.freeze({
       id: 'sector-03',
       code: '03',
       title: 'Cobalt Eclipse',
-      subtitle: 'Scaffold Sector — Mechanics Pending',
-      gridColumns: 8,
-      gridRows: 8
+      subtitle: 'Abyssal Observatory — Visual Layout',
+      objective: 'Triangulate both celestial bearings with exact matches to preserve steps before dawn.',
+      moveBudget: 16,
+      dawnDurationSeconds: 100,
+      rings: Object.freeze([
+        Object.freeze({
+          id: 'outer',
+          label: 'Outer Ring',
+          initialAngle: 195,
+          targetBearing: 315
+        }),
+        Object.freeze({
+          id: 'inner',
+          label: 'Inner Ring',
+          initialAngle: 60,
+          targetBearing: 180
+        })
+      ])
     })
   ]);
 

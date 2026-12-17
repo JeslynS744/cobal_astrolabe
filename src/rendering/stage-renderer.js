@@ -1,0 +1,581 @@
+'use strict';
+
+(function registerStageRenderer(namespace) {
+  const { GAME_CONFIG } = namespace;
+
+  /**
+   * Renders the 2D underground cobalt mine gameplay environment and the
+   * central cobalt-alloy astrolabe with two initial altitude rings.
+   */
+  class StageRenderer {
+    constructor() {
+      this.width = GAME_CONFIG.LOGICAL_WIDTH;
+      this.height = GAME_CONFIG.LOGICAL_HEIGHT;
+      this.centerX = this.width * 0.5;
+      this.centerY = this.height * 0.51;
+      this.stars = this._createShaftStars(32);
+      this.mineralClusters = this._createMineralClusters();
+    }
+
+    /**
+     * Renders the gameplay stage frame from GameState.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {import('../core/game-state').GameState} gameState
+     */
+    render(ctx, gameState) {
+      const time = gameState.ambientSeconds;
+
+      this._drawMineBackdrop(ctx, time);
+      this._drawRockStrata(ctx, time);
+      this._drawCobaltMinerals(ctx, time);
+      this._drawObservatoryAperture(ctx, time);
+      this._drawCentralAstrolabe(ctx, gameState, time);
+      this._drawPointerReticle(ctx, gameState);
+    }
+
+    _drawMineBackdrop(ctx, time) {
+      const { THEME } = GAME_CONFIG;
+      const bg = ctx.createRadialGradient(
+        this.centerX,
+        this.centerY,
+        60,
+        this.centerX,
+        this.centerY,
+        this.width * 0.65
+      );
+      bg.addColorStop(0, '#0b1b3b');
+      bg.addColorStop(0.52, THEME.NAVY_DEEP);
+      bg.addColorStop(1, THEME.NAVY_ABYSS);
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, this.width, this.height);
+
+      // Subtle cavern floor luminescence
+      const pulse = 0.85 + 0.15 * Math.sin(time * 0.9);
+      const floorGlow = ctx.createRadialGradient(
+        this.centerX,
+        this.height * 0.95,
+        30,
+        this.centerX,
+        this.height * 0.92,
+        460 * pulse
+      );
+      floorGlow.addColorStop(0, 'rgba(37, 99, 235, 0.2)');
+      floorGlow.addColorStop(1, 'rgba(4, 8, 20, 0)');
+      ctx.fillStyle = floorGlow;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
+
+    _drawRockStrata(ctx, time) {
+      // Dark layered rock silhouettes framing the cavern without intruding on HUD rails
+      ctx.fillStyle = '#060d1c';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(this.width, 0);
+      ctx.lineTo(this.width, 130);
+      ctx.lineTo(1180, 72);
+      ctx.lineTo(1030, 38);
+      ctx.lineTo(880, 24);
+      ctx.lineTo(740, 48);
+      ctx.lineTo(640, 18);
+      ctx.lineTo(540, 48);
+      ctx.lineTo(400, 24);
+      ctx.lineTo(250, 38);
+      ctx.lineTo(100, 72);
+      ctx.lineTo(0, 130);
+      ctx.closePath();
+      ctx.fill();
+
+      // Lower basalt mine floor & rock shelves
+      ctx.fillStyle = '#040915';
+      ctx.beginPath();
+      ctx.moveTo(0, this.height);
+      ctx.lineTo(0, 560);
+      ctx.lineTo(145, 610);
+      ctx.lineTo(310, 645);
+      ctx.lineTo(480, 675);
+      ctx.lineTo(800, 675);
+      ctx.lineTo(970, 645);
+      ctx.lineTo(1135, 610);
+      ctx.lineTo(this.width, 560);
+      ctx.lineTo(this.width, this.height);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle faceted stone edge highlights
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 560);
+      ctx.lineTo(145, 610);
+      ctx.lineTo(310, 645);
+      ctx.lineTo(480, 675);
+      ctx.moveTo(800, 675);
+      ctx.lineTo(970, 645);
+      ctx.lineTo(1135, 610);
+      ctx.lineTo(this.width, 560);
+      ctx.stroke();
+
+      // Faint glowing cobalt mineral veins in the lower rock walls
+      const veinAlpha = 0.22 + 0.08 * Math.sin(time * 1.2);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${veinAlpha.toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(68, 615);
+      ctx.lineTo(138, 642);
+      ctx.lineTo(222, 636);
+      ctx.moveTo(1058, 636);
+      ctx.lineTo(1142, 642);
+      ctx.lineTo(1212, 615);
+      ctx.stroke();
+    }
+
+    _drawCobaltMinerals(ctx, time) {
+      for (let i = 0; i < this.mineralClusters.length; i += 1) {
+        const cluster = this.mineralClusters[i];
+        const pulse = 0.75 + 0.25 * Math.sin(time * 1.4 + cluster.phase);
+
+        const glow = ctx.createRadialGradient(
+          cluster.x,
+          cluster.y - 14,
+          4,
+          cluster.x,
+          cluster.y - 14,
+          cluster.glowRadius * pulse
+        );
+        glow.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+        glow.addColorStop(1, 'rgba(4, 8, 20, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cluster.x, cluster.y - 14, cluster.glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let s = 0; s < cluster.shards.length; s += 1) {
+          const shard = cluster.shards[s];
+          ctx.save();
+          ctx.translate(cluster.x + shard.dx, cluster.y + shard.dy);
+          ctx.rotate(shard.angle);
+
+          const grad = ctx.createLinearGradient(0, -shard.height, 0, 0);
+          grad.addColorStop(0, '#7dd3fc');
+          grad.addColorStop(0.45, '#2563eb');
+          grad.addColorStop(1, '#0f2454');
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(0, -shard.height);
+          ctx.lineTo(shard.width * 0.52, -shard.height * 0.62);
+          ctx.lineTo(shard.width * 0.4, 0);
+          ctx.lineTo(-shard.width * 0.4, 0);
+          ctx.lineTo(-shard.width * 0.52, -shard.height * 0.62);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = `rgba(186, 230, 253, ${(0.4 * pulse).toFixed(3)})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, -shard.height);
+          ctx.lineTo(0, 0);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    _drawObservatoryAperture(ctx, time) {
+      ctx.save();
+      ctx.translate(this.centerX, this.centerY);
+
+      // Circular recessed star-shaft behind the central astrolabe
+      const aperture = ctx.createRadialGradient(0, 0, 40, 0, 0, 265);
+      aperture.addColorStop(0, '#07142e');
+      aperture.addColorStop(0.82, '#040a1a');
+      aperture.addColorStop(1, 'rgba(4, 8, 20, 0)');
+
+      ctx.fillStyle = aperture;
+      ctx.beginPath();
+      ctx.arc(0, 0, 265, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle starfield visible inside the shaft aperture
+      for (let i = 0; i < this.stars.length; i += 1) {
+        const star = this.stars[i];
+        const twinkle = 0.5 + 0.5 * Math.sin(time * star.speed + star.phase);
+        ctx.fillStyle = star.isGold
+          ? `rgba(240, 201, 125, ${(star.alpha * twinkle).toFixed(3)})`
+          : `rgba(203, 213, 225, ${(star.alpha * twinkle).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    _drawCentralAstrolabe(ctx, gameState, time) {
+      const { THEME } = GAME_CONFIG;
+      const rings = gameState.rings || [];
+
+      ctx.save();
+      ctx.translate(this.centerX, this.centerY);
+
+      // 1. Stationary Cobalt-Alloy Mater Chassis
+      this._drawMaterChassis(ctx, THEME);
+
+      // 2. Target Star Bearing Markers along the outer rim
+      rings.forEach((ring, index) => {
+        this._drawTargetMarker(ctx, ring.targetBearing, index === 0 ? 228 : 228, index);
+      });
+
+      // 3. Two Altitude Rings initially (Outer & Inner)
+      const ringSpecs = [
+        { radius: 176, bandWidth: 24, accent: THEME.GOLD_WARM },
+        { radius: 120, bandWidth: 22, accent: THEME.COBALT_CYAN }
+      ];
+
+      ringSpecs.forEach((spec, index) => {
+        const ringData = rings[index] || {
+          currentAngle: index === 0 ? 35 : 250,
+          label: index === 0 ? 'Outer Ring' : 'Inner Ring'
+        };
+        const isSelected = gameState.selectedRingIndex === index;
+        this._drawAltitudeRing(ctx, {
+          radius: spec.radius,
+          bandWidth: spec.bandWidth,
+          angleDeg: ringData.currentAngle,
+          isSelected,
+          accent: spec.accent,
+          time
+        });
+      });
+
+      // 4. Central Brass & Cobalt-Alloy Pivot Hub
+      this._drawPivotHub(ctx, THEME);
+
+      ctx.restore();
+    }
+
+    _drawMaterChassis(ctx, THEME) {
+      const outerRadius = 232;
+      const innerRadius = 208;
+
+      // Drop shadow beneath astrolabe frame
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+      ctx.shadowBlur = 28;
+      ctx.strokeStyle = '#0c1c3d';
+      ctx.lineWidth = outerRadius - innerRadius;
+      ctx.beginPath();
+      ctx.arc(0, 0, (outerRadius + innerRadius) * 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Metallic cobalt-steel bezel gradient
+      const bezel = ctx.createLinearGradient(-outerRadius, -outerRadius, outerRadius, outerRadius);
+      bezel.addColorStop(0, '#3b527d');
+      bezel.addColorStop(0.5, '#192b4f');
+      bezel.addColorStop(1, '#2b4069');
+
+      ctx.strokeStyle = bezel;
+      ctx.lineWidth = outerRadius - innerRadius;
+      ctx.beginPath();
+      ctx.arc(0, 0, (outerRadius + innerRadius) * 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Crisp inner & outer metallic rims
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(212, 166, 86, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, innerRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Degree graduations around the mater ring
+      for (let deg = 0; deg < 360; deg += 5) {
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const isMajor = deg % 30 === 0;
+        const isMid = deg % 15 === 0;
+        const rInner = isMajor ? innerRadius + 2 : isMid ? innerRadius + 6 : innerRadius + 11;
+        const rOuter = outerRadius - 3;
+
+        ctx.strokeStyle = isMajor
+          ? 'rgba(240, 201, 125, 0.75)'
+          : 'rgba(148, 163, 184, 0.35)';
+        ctx.lineWidth = isMajor ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(rad) * rInner, Math.sin(rad) * rInner);
+        ctx.lineTo(Math.cos(rad) * rOuter, Math.sin(rad) * rOuter);
+        ctx.stroke();
+      }
+
+      // Cardinal degree markings & gold anchor pins
+      const cardinals = [
+        { deg: 0, label: '0°' },
+        { deg: 90, label: '90°' },
+        { deg: 180, label: '180°' },
+        { deg: 270, label: '270°' }
+      ];
+      ctx.font = '600 11px "Cascadia Code", "Consolas", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      cardinals.forEach(({ deg, label }) => {
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const px = Math.cos(rad) * (outerRadius + 18);
+        const py = Math.sin(rad) * (outerRadius + 18);
+        ctx.fillStyle = THEME.SILVER_MUTED;
+        ctx.fillText(label, px, py);
+
+        // Brass mounting rivet on chassis
+        const rx = Math.cos(rad) * (outerRadius - 2);
+        const ry = Math.sin(rad) * (outerRadius - 2);
+        ctx.fillStyle = THEME.GOLD_WARM;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    _drawTargetMarker(ctx, bearingDeg, radius, index) {
+      const { THEME } = GAME_CONFIG;
+      const rad = ((bearingDeg - 90) * Math.PI) / 180;
+      const mx = Math.cos(rad) * (radius + 2);
+      const my = Math.sin(rad) * (radius + 2);
+
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(rad + Math.PI * 0.5);
+
+      // Subtle diamond star-bearing marker on outer rim
+      ctx.fillStyle = index === 0 ? THEME.GOLD_BRIGHT : THEME.COBALT_CYAN;
+      ctx.beginPath();
+      ctx.moveTo(0, -8);
+      ctx.lineTo(5, 0);
+      ctx.lineTo(0, 8);
+      ctx.lineTo(-5, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    _drawAltitudeRing(ctx, { radius, bandWidth, angleDeg, isSelected, accent, time }) {
+      const angleRad = ((angleDeg - 90) * Math.PI) / 180;
+
+      ctx.save();
+
+      // Subtle selection halo if this ring is the active selection
+      if (isSelected) {
+        const glowAlpha = 0.25 + 0.1 * Math.sin(time * 2.2);
+        ctx.strokeStyle = `rgba(96, 165, 250, ${glowAlpha.toFixed(3)})`;
+        ctx.lineWidth = bandWidth + 10;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Faint sighting hairline from center through the ring's current bearing
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(angleRad) * (radius + 24), Math.sin(angleRad) * (radius + 24));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.rotate(angleRad);
+
+      // Metallic cobalt-alloy ring body
+      const metalGrad = ctx.createLinearGradient(-radius, -radius, radius, radius);
+      metalGrad.addColorStop(0, '#5a77ab');
+      metalGrad.addColorStop(0.45, '#1e3563');
+      metalGrad.addColorStop(1, '#445f91');
+
+      ctx.strokeStyle = metalGrad;
+      ctx.lineWidth = bandWidth;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Outer and inner bevel strokes
+      ctx.strokeStyle = isSelected ? 'rgba(240, 201, 125, 0.72)' : 'rgba(203, 213, 225, 0.42)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + bandWidth * 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(4, 8, 20, 0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius - bandWidth * 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Ring graduation notches (every 30 deg)
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
+      ctx.lineWidth = 1.2;
+      for (let d = 0; d < 360; d += 30) {
+        const r = (d * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(r) * (radius - 6), Math.sin(r) * (radius - 6));
+        ctx.lineTo(Math.cos(r) * (radius + 6), Math.sin(r) * (radius + 6));
+        ctx.stroke();
+      }
+
+      // Sightline Alidade Pointer at local +X (0 deg in rotated frame)
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(radius + bandWidth * 0.5 + 8, 0);
+      ctx.lineTo(radius + 2, -6);
+      ctx.lineTo(radius - bandWidth * 0.5 - 4, 0);
+      ctx.lineTo(radius + 2, 6);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#040814';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawPivotHub(ctx, THEME) {
+      // Brass & cobalt central core
+      const hubGrad = ctx.createRadialGradient(-8, -8, 4, 0, 0, 46);
+      hubGrad.addColorStop(0, '#33528a');
+      hubGrad.addColorStop(0.65, '#12244a');
+      hubGrad.addColorStop(1, '#071024');
+
+      ctx.fillStyle = hubGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 46, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = THEME.GOLD_WARM;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 46, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Subtle inner brass ring
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Crosshairs inside core
+      ctx.strokeStyle = 'rgba(212, 166, 86, 0.38)';
+      ctx.beginPath();
+      ctx.moveTo(-24, 0);
+      ctx.lineTo(24, 0);
+      ctx.moveTo(0, -24);
+      ctx.lineTo(0, 24);
+      ctx.stroke();
+
+      // Luminous cobalt jewel center
+      const coreGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 14);
+      coreGlow.addColorStop(0, '#bae6fd');
+      coreGlow.addColorStop(0.45, '#3b82f6');
+      coreGlow.addColorStop(1, '#0f2454');
+      ctx.fillStyle = coreGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    _drawPointerReticle(ctx, gameState) {
+      const { pointer } = gameState;
+      if (!pointer.isInside || pointer.x === null || pointer.y === null) {
+        return;
+      }
+
+      const { THEME } = GAME_CONFIG;
+      ctx.save();
+      ctx.strokeStyle = pointer.isDown ? THEME.GOLD_WARM : THEME.COBALT_BRIGHT;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, pointer.isDown ? 10 : 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _createShaftStars(count) {
+      const stars = [];
+      for (let i = 0; i < count; i += 1) {
+        const seed = i + 41;
+        const angle = this._seeded(seed * 11.7) * Math.PI * 2;
+        const dist = 56 + this._seeded(seed * 23.3) * 185;
+        stars.push({
+          x: Math.cos(angle) * dist,
+          y: Math.sin(angle) * dist,
+          r: 0.7 + this._seeded(seed * 31.9) * 1.1,
+          alpha: 0.3 + this._seeded(seed * 47.1) * 0.55,
+          speed: 0.8 + this._seeded(seed * 61.3) * 1.6,
+          phase: this._seeded(seed * 73.7) * Math.PI * 2,
+          isGold: i % 5 === 0
+        });
+      }
+      return stars;
+    }
+
+    _createMineralClusters() {
+      return [
+        {
+          x: 118,
+          y: 626,
+          glowRadius: 72,
+          phase: 0.4,
+          shards: [
+            { dx: -14, dy: 4, width: 12, height: 42, angle: -0.25 },
+            { dx: 0, dy: 0, width: 16, height: 58, angle: 0.05 },
+            { dx: 15, dy: 6, width: 11, height: 36, angle: 0.3 }
+          ]
+        },
+        {
+          x: 274,
+          y: 654,
+          glowRadius: 56,
+          phase: 1.8,
+          shards: [
+            { dx: -8, dy: 2, width: 10, height: 34, angle: -0.2 },
+            { dx: 7, dy: 0, width: 13, height: 44, angle: 0.16 }
+          ]
+        },
+        {
+          x: 1010,
+          y: 652,
+          glowRadius: 58,
+          phase: 2.3,
+          shards: [
+            { dx: -8, dy: 1, width: 12, height: 42, angle: -0.18 },
+            { dx: 9, dy: 3, width: 10, height: 32, angle: 0.24 }
+          ]
+        },
+        {
+          x: 1164,
+          y: 624,
+          glowRadius: 74,
+          phase: 1.1,
+          shards: [
+            { dx: -14, dy: 5, width: 12, height: 38, angle: -0.28 },
+            { dx: 0, dy: 0, width: 16, height: 60, angle: -0.04 },
+            { dx: 14, dy: 4, width: 12, height: 42, angle: 0.25 }
+          ]
+        }
+      ];
+    }
+
+    _seeded(value) {
+      const x = Math.sin(value) * 43758.5453123;
+      return x - Math.floor(x);
+    }
+  }
+
+  namespace.StageRenderer = StageRenderer;
+})(window.CobaltAstrolabe);
