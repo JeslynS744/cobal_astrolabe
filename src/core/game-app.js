@@ -69,7 +69,9 @@
         onToggleMute: () => this.toggleMute(),
         onReset: () => this.resetLevel(),
         onUpdateSettings: (partial) => this.updateSettings(partial),
-        onResetProgress: () => this.resetProgress()
+        onResetProgress: () => this.resetProgress(),
+        onUiClick: () => this.audioSystem.playUiClick(),
+        onPreviewSfx: () => this.audioSystem.playSfxPreview()
       });
 
       this.inputController = new InputController(canvas, {
@@ -85,6 +87,9 @@
       this._handleHashNavigation();
       this.uiManager.sync(this.state);
 
+      this._boundAudioUnlock = () => this.audioSystem.unlock();
+      window.addEventListener('pointerdown', this._boundAudioUnlock, { passive: true });
+      window.addEventListener('keydown', this._boundAudioUnlock, { passive: true });
       this.inputController.attach();
       window.addEventListener('hashchange', this._boundHashChange);
       this._setupResponsiveResize(frame);
@@ -202,6 +207,7 @@
      * @param {object} partialSettings
      */
     updateSettings(partialSettings) {
+      this.audioSystem.unlock();
       this.state.updateSettings(partialSettings);
       this.audioSystem.applySettings(this.state.settings);
       this.progressionStore.saveSettings(this.state.settings);
@@ -212,8 +218,12 @@
      * Toggles global audio mute/unmute and persists the preference.
      */
     toggleMute() {
+      this.audioSystem.unlock();
       const nextAudioEnabled = this.state.settings.audioEnabled === false;
       this.updateSettings({ audioEnabled: nextAudioEnabled });
+      if (nextAudioEnabled) {
+        this.audioSystem.playUiClick();
+      }
     }
 
     /**
@@ -335,8 +345,14 @@
       if (this._resizeObserver) {
         this._resizeObserver.disconnect();
       }
+      if (this._boundAudioUnlock) {
+        window.removeEventListener('pointerdown', this._boundAudioUnlock);
+        window.removeEventListener('keydown', this._boundAudioUnlock);
+        this._boundAudioUnlock = null;
+      }
       window.removeEventListener('resize', this._boundResize);
       window.removeEventListener('hashchange', this._boundHashChange);
+      this.audioSystem.destroy();
     }
 
     _refreshLevelUi() {
@@ -466,6 +482,7 @@
       }
 
       if (eventData.type === 'down' && eventData.button === 0) {
+        this.audioSystem.unlock();
         const hitIndex = AstrolabeSystem.getRingIndexAtPoint(
           eventData.x,
           eventData.y,
@@ -476,6 +493,7 @@
           this._dragRingIndex = hitIndex;
           this._dragAnchorBearing = AstrolabeSystem.getBearingAtPoint(eventData.x, eventData.y);
           this.state.recordInputAction(`SELECT_${this.state.rings[hitIndex].id.toUpperCase()}`);
+          this.audioSystem.playUiClick();
         }
         return;
       }
@@ -496,8 +514,16 @@
             const dir = Math.sign(delta);
             const result = this.state.rotateRing(dir, this._dragRingIndex);
             if (!result.rotated) {
+              if (result.reason === 'BUDGET_EXHAUSTED') {
+                this.audioSystem.playIncorrectAlignment();
+              }
               this._clearDrag();
               break;
+            }
+            if (result.isAligned) {
+              this.audioSystem.playMatch();
+            } else {
+              this.audioSystem.playRotate();
             }
             this.state.recordInputAction(
               dir > 0 ? INPUT_ACTIONS.ROTATE_CW : INPUT_ACTIONS.ROTATE_CCW

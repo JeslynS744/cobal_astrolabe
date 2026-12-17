@@ -115,13 +115,38 @@
     }
 
     _bindEvents() {
-      this.elements.playBtn.addEventListener('click', () => this.callbacks.onOpenLevelSelect());
-      this.elements.manualBtn.addEventListener('click', () => this.callbacks.onOpenManual());
-      this.elements.settingsBtn.addEventListener('click', () => this.callbacks.onOpenSettings());
+      const emitUiClick = () => {
+        if (typeof this.callbacks.onUiClick === 'function') {
+          this.callbacks.onUiClick();
+        }
+      };
 
-      this.elements.levelsBackBtn.addEventListener('click', () => this.callbacks.onOpenMainMenu());
-      this.elements.manualBackBtn.addEventListener('click', () => this.callbacks.onOpenMainMenu());
-      this.elements.settingsBackBtn.addEventListener('click', () => this.callbacks.onOpenMainMenu());
+      this.elements.playBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onOpenLevelSelect();
+      });
+      this.elements.manualBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onOpenManual();
+      });
+
+      this.elements.settingsBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onOpenSettings();
+      });
+
+      this.elements.levelsBackBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onOpenMainMenu();
+      });
+      this.elements.manualBackBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onOpenMainMenu();
+      });
+      this.elements.settingsBackBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onOpenMainMenu();
+      });
 
       this.elements.muteButton.addEventListener('click', () => {
         this.elements.muteButton.blur();
@@ -131,14 +156,17 @@
       });
       this.elements.pauseButton.addEventListener('click', () => {
         this.elements.pauseButton.blur();
+        emitUiClick();
         this.callbacks.onTogglePause();
       });
       this.elements.resetButton.addEventListener('click', () => {
         this.elements.resetButton.blur();
+        emitUiClick();
         this.callbacks.onReset();
       });
       this.elements.hudMenuButton.addEventListener('click', () => {
         this.elements.hudMenuButton.blur();
+        emitUiClick();
         this.callbacks.onOpenMainMenu();
       });
       this.elements.triangulateBtn.addEventListener('click', () => {
@@ -146,21 +174,44 @@
         this.callbacks.onTriangulate();
       });
 
-      this.elements.resumeBtn.addEventListener('click', () => this.callbacks.onTogglePause());
-      this.elements.pauseResetBtn.addEventListener('click', () => this.callbacks.onReset());
-      this.elements.pauseLevelsBtn.addEventListener('click', () => this.callbacks.onOpenLevelSelect());
-      this.elements.pauseMenuBtn.addEventListener('click', () => this.callbacks.onOpenMainMenu());
+      this.elements.resumeBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onTogglePause();
+      });
+      this.elements.pauseResetBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onReset();
+      });
+      this.elements.pauseLevelsBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onOpenLevelSelect();
+      });
+      this.elements.pauseMenuBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onOpenMainMenu();
+      });
 
-      this.elements.victoryNextBtn.addEventListener('click', () => this.callbacks.onNextSector());
-      this.elements.victoryResetBtn.addEventListener('click', () => this.callbacks.onReset());
-      this.elements.victoryLevelsBtn.addEventListener('click', () =>
-        this.callbacks.onOpenLevelSelect()
-      );
+      this.elements.victoryNextBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onNextSector();
+      });
+      this.elements.victoryResetBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onReset();
+      });
+      this.elements.victoryLevelsBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onOpenLevelSelect();
+      });
 
-      this.elements.gameOverResetBtn.addEventListener('click', () => this.callbacks.onReset());
-      this.elements.gameOverLevelsBtn.addEventListener('click', () =>
-        this.callbacks.onOpenLevelSelect()
-      );
+      this.elements.gameOverResetBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onReset();
+      });
+      this.elements.gameOverLevelsBtn.addEventListener('click', () => {
+        emitUiClick();
+        this.callbacks.onOpenLevelSelect();
+      });
 
       this.elements.levelSelect.addEventListener('change', (event) => {
         this.elements.levelSelect.blur();
@@ -169,6 +220,9 @@
 
       this.elements.settingAudio.addEventListener('change', (event) => {
         this.callbacks.onUpdateSettings({ audioEnabled: event.target.checked });
+        if (event.target.checked) {
+          emitUiClick();
+        }
       });
 
       this.elements.settingMusicVolume.addEventListener('input', (event) => {
@@ -183,11 +237,19 @@
         this.callbacks.onUpdateSettings({ sfxVolume });
       });
 
+      this.elements.settingSfxVolume.addEventListener('change', () => {
+        if (typeof this.callbacks.onPreviewSfx === 'function') {
+          this.callbacks.onPreviewSfx();
+        }
+      });
+
       this.elements.settingParticles.addEventListener('change', (event) => {
+        emitUiClick();
         this.callbacks.onUpdateSettings({ particlesEnabled: event.target.checked });
       });
 
       this.elements.settingMotion.addEventListener('change', (event) => {
+        emitUiClick();
         this.callbacks.onUpdateSettings({ ambientMotion: event.target.checked });
       });
 

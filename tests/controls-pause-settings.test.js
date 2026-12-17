@@ -190,6 +190,10 @@ function runSettingsPersistenceTests() {
   audio.playVictory();
   audio.playGameOver();
   audio.playError();
+  audio.playUiClick();
+  audio.playSfxPreview();
+  audio.unlock();
+  audio.destroy();
 
   // Triangulation animation advances cleanly on VICTORY
   const animState = new GameState();
