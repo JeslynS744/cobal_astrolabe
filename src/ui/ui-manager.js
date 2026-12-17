@@ -46,6 +46,7 @@
         objectiveText: document.getElementById('ui-objective-text'),
         shaftStatus: document.getElementById('ui-shaft-status'),
         starReferenceCard: document.getElementById('ui-star-reference-card'),
+        starCountBadge: document.getElementById('ui-star-count-badge'),
         starChartSvg: document.getElementById('ui-star-chart-svg'),
         starTargets: document.getElementById('ui-star-targets'),
         triangulationStatus: document.getElementById('ui-triangulation-status'),
@@ -314,6 +315,7 @@
         gameState.selectedRingIndex,
         alignment,
         triangulation,
+        gameState.tremor,
         status
       );
 
@@ -339,6 +341,7 @@
       selectedRingIndex,
       alignment,
       triangulation,
+      tremor,
       status
     ) {
       const total = budget ? budget.totalBudget : 0;
@@ -389,11 +392,20 @@
           this.elements.objectiveText.textContent = activeLevel.objective;
         }
 
-        const hasTremors = Boolean(activeLevel.tremorsEnabled);
-        this.elements.shaftStatus.textContent = hasTremors
-          ? 'Shaft Stability: Magnetic Tremors Active'
-          : 'Shaft Stability: Calm (No Tremors)';
-        this.elements.shaftStatus.classList.toggle('is-warning', hasTremors);
+        if (tremor && tremor.enabled) {
+          this.elements.shaftStatus.textContent = tremor.message;
+          const isWarning = tremor.phase === 'WARNING';
+          const isActive = tremor.phase === 'ACTIVE';
+          this.elements.shaftStatus.classList.toggle('is-warning', isWarning || isActive);
+          this.elements.shaftStatus.classList.toggle('is-refund', !isWarning && !isActive);
+        } else {
+          this.elements.shaftStatus.textContent = 'Shaft Stability: Calm (No Tremors)';
+          this.elements.shaftStatus.classList.remove('is-warning', 'is-refund');
+        }
+      }
+
+      if (triangulation && Array.isArray(triangulation.referenceStars)) {
+        this.elements.starCountBadge.textContent = `${triangulation.referenceStars.length} STARS`;
       }
 
       if (alignment) {
@@ -564,31 +576,32 @@
         targetsEl.appendChild(item);
       });
 
-      const anchorStar = stars.find((s) => s.role === 'anchor');
-      if (anchorStar) {
-        const anchorItem = document.createElement('li');
-        anchorItem.className = 'bearing-list__item';
-        if (anchorStar.isMatched) {
-          anchorItem.classList.add('is-aligned');
-        }
+      stars
+        .filter((s) => s.role === 'anchor')
+        .forEach((anchorStar) => {
+          const anchorItem = document.createElement('li');
+          anchorItem.className = 'bearing-list__item';
+          if (anchorStar.isMatched) {
+            anchorItem.classList.add('is-aligned');
+          }
 
-        const labelWrap = document.createElement('span');
-        labelWrap.className = 'bearing-list__label';
+          const labelWrap = document.createElement('span');
+          labelWrap.className = 'bearing-list__label';
 
-        const dot = document.createElement('span');
-        dot.className = 'bearing-list__dot bearing-list__dot--anchor';
+          const dot = document.createElement('span');
+          dot.className = 'bearing-list__dot bearing-list__dot--anchor';
 
-        const labelText = document.createElement('span');
-        labelText.textContent = `Anchor (${anchorStar.name})`;
-        labelWrap.append(dot, labelText);
+          const labelText = document.createElement('span');
+          labelText.textContent = `Anchor (${anchorStar.name})`;
+          labelWrap.append(dot, labelText);
 
-        const statusText = document.createElement('span');
-        statusText.className = 'bearing-list__angle';
-        statusText.textContent = `${String(anchorStar.bearing).padStart(3, '0')}°`;
+          const statusText = document.createElement('span');
+          statusText.className = 'bearing-list__angle';
+          statusText.textContent = `${String(anchorStar.bearing).padStart(3, '0')}°`;
 
-        anchorItem.append(labelWrap, statusText);
-        targetsEl.appendChild(anchorItem);
-      }
+          anchorItem.append(labelWrap, statusText);
+          targetsEl.appendChild(anchorItem);
+        });
     }
 
     _toggleScreen(element, isVisible) {

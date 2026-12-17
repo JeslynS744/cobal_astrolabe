@@ -17,6 +17,7 @@
   <script defer src="src/core/astrolabe-system.js"></script>
   <script defer src="src/core/triangulation-system.js"></script>
   <script defer src="src/core/move-budget-system.js"></script>
+  <script defer src="src/core/tremor-system.js"></script>
   <script defer src="src/core/game-state.js"></script>
 
   <!-- Controls, Rendering, and UI -->
@@ -108,7 +109,7 @@
             <div class="stage-card" id="ui-star-reference-card">
               <div class="stage-card__header">
                 <span class="stage-card__eyebrow">STAR-BEARING REFERENCE</span>
-                <span class="stage-card__tag">3 STARS</span>
+                <span class="stage-card__tag" id="ui-star-count-badge">3 STARS</span>
               </div>
               <div class="star-chart">
                 <svg

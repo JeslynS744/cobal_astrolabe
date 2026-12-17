@@ -14,8 +14,9 @@ cobalt-astrolobe/
     │   └── game-config.js          # Shared constants, game states, theme colors, key bindings
     ├── core/
     │   ├── astrolabe-system.js     # Two-ring rotation state, exact alignment, hit-testing
-    │   ├── triangulation-system.js # 3-star reference geometry and triangulation validation
+    │   ├── triangulation-system.js # 3/4-star reference geometry and triangulation validation
     │   ├── move-budget-system.js   # Move budget consumption, exact-match refunds & guard
+    │   ├── tremor-system.js        # Moving magnetic ore tremors, warnings & solvability guard
     │   ├── game-state.js           # Core simulation state and timing
     │   └── game-app.js             # Central game initialization and requestAnimationFrame loop
     ├── levels/

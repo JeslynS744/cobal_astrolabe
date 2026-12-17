@@ -24,17 +24,30 @@
      */
     render(ctx, gameState) {
       const time = gameState.ambientSeconds;
+      const tremor = gameState.tremor;
+      const isActiveShake = tremor && tremor.enabled && tremor.shockwaveTimer > 0;
+      const shakeAmp = isActiveShake ? tremor.shockwaveTimer * 4.5 : 0;
+      const shakeX = isActiveShake ? Math.sin(time * 65) * shakeAmp : 0;
+      const shakeY = isActiveShake ? Math.cos(time * 55) * shakeAmp * 0.7 : 0;
 
-      this._drawMineBackdrop(ctx, time);
-      this._drawRockStrata(ctx, time);
-      this._drawCobaltMinerals(ctx, time);
+      ctx.save();
+      ctx.translate(shakeX, shakeY);
+
+      this._drawMineBackdrop(ctx, time, tremor);
+      this._drawRockStrata(ctx, time, tremor);
+      this._drawCobaltMinerals(ctx, time, tremor);
+      this._drawMovingTremorWave(ctx, tremor, time);
       this._drawObservatoryAperture(ctx, time);
       this._drawCentralAstrolabe(ctx, gameState, time);
       this._drawPointerReticle(ctx, gameState);
+
+      ctx.restore();
     }
 
-    _drawMineBackdrop(ctx, time) {
+    _drawMineBackdrop(ctx, time, tremor) {
       const { THEME } = GAME_CONFIG;
+      const isMagnetic = Boolean(tremor && tremor.enabled);
+      const isWarning = Boolean(tremor && tremor.phase === 'WARNING');
       const bg = ctx.createRadialGradient(
         this.centerX,
         this.centerY,
@@ -43,15 +56,15 @@
         this.centerY,
         this.width * 0.65
       );
-      bg.addColorStop(0, '#0b1b3b');
+      bg.addColorStop(0, isMagnetic ? '#0f1e47' : '#0b1b3b');
       bg.addColorStop(0.52, THEME.NAVY_DEEP);
       bg.addColorStop(1, THEME.NAVY_ABYSS);
 
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, this.width, this.height);
 
-      // Subtle cavern floor luminescence
-      const pulse = 0.85 + 0.15 * Math.sin(time * 0.9);
+      // Subtle cavern floor luminescence (intensifies for magnetic mine / warning)
+      const pulse = 0.85 + 0.15 * Math.sin(time * (isWarning ? 5 : 0.9));
       const floorGlow = ctx.createRadialGradient(
         this.centerX,
         this.height * 0.95,
@@ -60,13 +73,22 @@
         this.height * 0.92,
         460 * pulse
       );
-      floorGlow.addColorStop(0, 'rgba(37, 99, 235, 0.2)');
+      floorGlow.addColorStop(
+        0,
+        isWarning
+          ? 'rgba(245, 158, 11, 0.24)'
+          : isMagnetic
+            ? 'rgba(56, 189, 248, 0.26)'
+            : 'rgba(37, 99, 235, 0.2)'
+      );
       floorGlow.addColorStop(1, 'rgba(4, 8, 20, 0)');
       ctx.fillStyle = floorGlow;
       ctx.fillRect(0, 0, this.width, this.height);
     }
 
-    _drawRockStrata(ctx, time) {
+    _drawRockStrata(ctx, time, tremor) {
+      const isMagnetic = Boolean(tremor && tremor.enabled);
+      const isWarning = Boolean(tremor && tremor.phase === 'WARNING');
       // Dark layered rock silhouettes framing the cavern without intruding on HUD rails
       ctx.fillStyle = '#060d1c';
       ctx.beginPath();
@@ -117,9 +139,11 @@
       ctx.stroke();
 
       // Faint glowing cobalt mineral veins in the lower rock walls
-      const veinAlpha = 0.22 + 0.08 * Math.sin(time * 1.2);
-      ctx.strokeStyle = `rgba(56, 189, 248, ${veinAlpha.toFixed(3)})`;
-      ctx.lineWidth = 1.5;
+      const veinAlpha = (isMagnetic ? 0.34 : 0.22) + 0.12 * Math.sin(time * (isWarning ? 6 : 1.2));
+      ctx.strokeStyle = isWarning
+        ? `rgba(245, 158, 11, ${veinAlpha.toFixed(3)})`
+        : `rgba(56, 189, 248, ${veinAlpha.toFixed(3)})`;
+      ctx.lineWidth = isMagnetic ? 2 : 1.5;
       ctx.beginPath();
       ctx.moveTo(68, 615);
       ctx.lineTo(138, 642);
@@ -130,10 +154,11 @@
       ctx.stroke();
     }
 
-    _drawCobaltMinerals(ctx, time) {
+    _drawCobaltMinerals(ctx, time, tremor) {
+      const isWarning = Boolean(tremor && tremor.phase === 'WARNING');
       for (let i = 0; i < this.mineralClusters.length; i += 1) {
         const cluster = this.mineralClusters[i];
-        const pulse = 0.75 + 0.25 * Math.sin(time * 1.4 + cluster.phase);
+        const pulse = 0.75 + 0.25 * Math.sin(time * (isWarning ? 5 : 1.4) + cluster.phase);
 
         const glow = ctx.createRadialGradient(
           cluster.x,
@@ -179,6 +204,53 @@
           ctx.stroke();
           ctx.restore();
         }
+      }
+    }
+
+    _drawMovingTremorWave(ctx, tremor, time) {
+      if (!tremor || !tremor.enabled) {
+        return;
+      }
+
+      const waveX = tremor.waveProgress * (this.width + 240) - 120;
+      const isWarning = tremor.phase === 'WARNING';
+      const isActive = tremor.phase === 'ACTIVE';
+
+      // Traveling magnetic ore energy band sweeping across the deep-vein chamber
+      const beam = ctx.createLinearGradient(waveX - 90, 0, waveX + 90, 0);
+      const beamColor = isWarning
+        ? 'rgba(245, 158, 11, 0.14)'
+        : isActive
+          ? 'rgba(56, 189, 248, 0.24)'
+          : 'rgba(59, 130, 246, 0.09)';
+      beam.addColorStop(0, 'rgba(4, 8, 20, 0)');
+      beam.addColorStop(0.5, beamColor);
+      beam.addColorStop(1, 'rgba(4, 8, 20, 0)');
+
+      ctx.fillStyle = beam;
+      ctx.fillRect(waveX - 90, 0, 180, this.height);
+
+      // Expanding shockwave pulse around the astrolabe when a tremor strikes
+      if (tremor.shockwaveTimer > 0) {
+        const radius = 140 + (1 - tremor.shockwaveTimer) * 230;
+        ctx.save();
+        ctx.strokeStyle = `rgba(56, 189, 248, ${(tremor.shockwaveTimer * 0.75).toFixed(3)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(this.centerX, this.centerY, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (isWarning) {
+        // Converging amber warning ring around the chassis before strike
+        const warnRadius = 248 + Math.sin(time * 8) * 5;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(this.centerX, this.centerY, warnRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
@@ -232,6 +304,7 @@
 
       // 3. Two Altitude Rings initially (Outer & Inner), driven purely by GameState
       const ringSpecs = GAME_CONFIG.ASTROLABE.RING_SPECS;
+      const tremor = gameState.tremor;
 
       ringSpecs.forEach((spec, index) => {
         const ringData = rings[index] || {
@@ -243,6 +316,12 @@
         };
         const isSelected = gameState.selectedRingIndex === index;
         const isHovered = gameState.hoveredRingIndex === index;
+        const isTremorTarget = Boolean(
+          tremor &&
+            tremor.enabled &&
+            tremor.phase === 'WARNING' &&
+            tremor.pendingRingIndex === index
+        );
         const accent = index === 0 ? THEME.GOLD_WARM : THEME.COBALT_CYAN;
 
         this._drawAltitudeRing(ctx, {
@@ -251,6 +330,7 @@
           angleDeg: typeof ringData.visualAngle === 'number' ? ringData.visualAngle : ringData.currentAngle,
           isSelected,
           isHovered,
+          isTremorTarget,
           isAligned: Boolean(ringData.isAligned),
           feedbackTimer: ringData.feedbackTimer || 0,
           alignFlashTimer: ringData.alignFlashTimer || 0,
@@ -508,6 +588,7 @@
         angleDeg,
         isSelected,
         isHovered,
+        isTremorTarget,
         isAligned,
         feedbackTimer,
         alignFlashTimer,
@@ -519,6 +600,16 @@
       const angleRad = ((angleDeg - 90) * Math.PI) / 180;
 
       ctx.save();
+
+      // Tremor warning pulse around targeted altitude ring
+      if (isTremorTarget) {
+        const warnAlpha = 0.28 + 0.25 * Math.abs(Math.sin(time * 7));
+        ctx.strokeStyle = `rgba(245, 158, 11, ${warnAlpha.toFixed(3)})`;
+        ctx.lineWidth = bandWidth + 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Exact-alignment lock aura
       if (isAligned) {
