@@ -220,9 +220,12 @@
       ctx.translate(this.centerX, this.centerY);
 
       // 1. Stationary Cobalt-Alloy Mater Chassis
-      this._drawMaterChassis(ctx, THEME);
+      this._drawMaterChassis(ctx, THEME, gameState);
 
-      // 2. Subtle reference sky glints + illuminated lock beacons upon exact alignment
+      // 2. Identifiable Star Reference Points & Triangulation Triangle
+      this._drawTriangulationOverlay(ctx, gameState, time);
+
+      // 3. Subtle reference sky glints + illuminated lock beacons upon exact alignment
       rings.forEach((ring, index) => {
         this._drawBearingBeacon(ctx, ring, 232, index, time);
       });
@@ -263,9 +266,11 @@
       ctx.restore();
     }
 
-    _drawMaterChassis(ctx, THEME) {
+    _drawMaterChassis(ctx, THEME, gameState) {
       const outerRadius = 232;
       const innerRadius = 208;
+      const budget = gameState && gameState.budget;
+      const budgetAlert = budget && budget.isExhausted && budget.feedbackTimer > 0;
 
       // Drop shadow beneath astrolabe frame
       ctx.save();
@@ -291,8 +296,10 @@
       ctx.stroke();
 
       // Crisp inner & outer metallic rims
-      ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = budgetAlert
+        ? `rgba(248, 113, 113, ${(0.45 + budget.feedbackTimer * 0.5).toFixed(3)})`
+        : 'rgba(203, 213, 225, 0.35)';
+      ctx.lineWidth = budgetAlert ? 2.2 : 1.4;
       ctx.beginPath();
       ctx.arc(0, 0, outerRadius, 0, Math.PI * 2);
       ctx.stroke();
@@ -347,6 +354,106 @@
         ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
         ctx.fill();
       });
+    }
+
+    _drawTriangulationOverlay(ctx, gameState, time) {
+      const triangulation = gameState && gameState.triangulation;
+      const stars = triangulation && triangulation.referenceStars;
+      if (!Array.isArray(stars) || stars.length < 3) {
+        return;
+      }
+
+      const { THEME } = GAME_CONFIG;
+      const starRadius = 258;
+      const isValid = triangulation.status === 'VALID';
+      const isInvalid = triangulation.status === 'INVALID' && triangulation.feedbackTimer > 0;
+
+      const points = stars.map((star) => {
+        const rad = ((star.bearing - 90) * Math.PI) / 180;
+        return {
+          star,
+          rad,
+          x: Math.cos(rad) * starRadius,
+          y: Math.sin(rad) * starRadius
+        };
+      });
+
+      ctx.save();
+
+      // Celestial triangle connecting the 3+ identifiable star reference points
+      ctx.beginPath();
+      points.forEach((pt, idx) => {
+        if (idx === 0) {
+          ctx.moveTo(pt.x, pt.y);
+        } else {
+          ctx.lineTo(pt.x, pt.y);
+        }
+      });
+      ctx.closePath();
+
+      if (isValid) {
+        ctx.strokeStyle = THEME.GOLD_BRIGHT;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = THEME.GOLD_BRIGHT;
+        ctx.shadowBlur = 14;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(212, 166, 86, 0.08)';
+        ctx.fill();
+      } else if (isInvalid) {
+        const alpha = 0.35 + 0.55 * triangulation.feedbackTimer;
+        ctx.strokeStyle = `rgba(248, 113, 113, ${alpha.toFixed(3)})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([7, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.shadowBlur = 0;
+
+      // Star points and subtle astronomical labels around the sky aperture
+      ctx.font = '600 11px "Cascadia Code", "Consolas", monospace';
+      ctx.textBaseline = 'middle';
+
+      points.forEach(({ star, rad, x, y }) => {
+        const matched = Boolean(star.isMatched);
+        const starColor = isInvalid
+          ? '#f87171'
+          : star.role === 'anchor'
+            ? matched
+              ? THEME.GOLD_BRIGHT
+              : THEME.SILVER_LIGHT
+            : star.linkedRingId === 'outer'
+              ? THEME.GOLD_BRIGHT
+              : THEME.COBALT_CYAN;
+
+        ctx.fillStyle = starColor;
+        ctx.beginPath();
+        ctx.arc(x, y, matched || isValid ? 4.2 : 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (matched || isValid) {
+          const pulse = 7 + Math.sin(time * 3) * 1.2;
+          ctx.strokeStyle = starColor;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(x, y, pulse, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        const labelX = Math.cos(rad) * (starRadius + 16);
+        const labelY = Math.sin(rad) * (starRadius + 16);
+        ctx.textAlign = Math.cos(rad) > 0.2 ? 'left' : Math.cos(rad) < -0.2 ? 'right' : 'center';
+        ctx.fillStyle = matched || isValid ? THEME.TEXT_PRIMARY : 'rgba(148, 163, 184, 0.78)';
+        ctx.fillText(star.name, labelX, labelY);
+      });
+
+      ctx.restore();
     }
 
     _drawBearingBeacon(ctx, ring, chassisRadius, index, time) {

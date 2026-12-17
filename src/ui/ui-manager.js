@@ -5,8 +5,7 @@
 
   /**
    * Controls DOM screens (Main Menu, Level Selection, Play Manual, Settings,
-   * Pause Overlay) and the active gameplay HUD (Move Budget, Objective,
-   * Star-Bearing Reference, Dawn Progress).
+   * Pause Overlay, Victory Overlay) and the active gameplay HUD.
    */
   class UiManager {
     /**
@@ -17,6 +16,8 @@
      * @param {() => void} callbacks.onOpenMainMenu
      * @param {(levelId: string) => void} callbacks.onEnterSector
      * @param {(levelId: string) => void} callbacks.onSelectLevel
+     * @param {() => void} callbacks.onNextSector
+     * @param {() => void} callbacks.onTriangulate
      * @param {() => void} callbacks.onTogglePause
      * @param {() => void} callbacks.onReset
      * @param {(partial: object) => void} callbacks.onUpdateSettings
@@ -36,12 +37,17 @@
         telemetryLabel: document.getElementById('ui-telemetry-label'),
 
         gameplayHud: document.getElementById('ui-gameplay-hud'),
+        moveBudgetCard: document.getElementById('ui-move-budget-card'),
         movesValue: document.getElementById('ui-moves-value'),
         movesBar: document.getElementById('ui-moves-bar'),
+        movesNote: document.getElementById('ui-moves-note'),
         alignmentBadge: document.getElementById('ui-alignment-badge'),
         objectiveText: document.getElementById('ui-objective-text'),
+        starReferenceCard: document.getElementById('ui-star-reference-card'),
         starChartSvg: document.getElementById('ui-star-chart-svg'),
         starTargets: document.getElementById('ui-star-targets'),
+        triangulationStatus: document.getElementById('ui-triangulation-status'),
+        triangulateBtn: document.getElementById('ui-triangulate-btn'),
         dawnValue: document.getElementById('ui-dawn-value'),
         dawnBar: document.getElementById('ui-dawn-bar'),
 
@@ -51,6 +57,11 @@
         settingsScreen: document.getElementById('ui-settings-screen'),
         pauseOverlay: document.getElementById('ui-pause-overlay'),
         pauseTitle: document.getElementById('ui-pause-title'),
+        victoryOverlay: document.getElementById('ui-victory-overlay'),
+        victorySummary: document.getElementById('ui-victory-summary'),
+        victoryNextBtn: document.getElementById('ui-victory-next-btn'),
+        victoryResetBtn: document.getElementById('ui-victory-reset-btn'),
+        victoryMenuBtn: document.getElementById('ui-victory-menu-btn'),
 
         playBtn: document.getElementById('ui-menu-play-btn'),
         manualBtn: document.getElementById('ui-menu-manual-btn'),
@@ -85,10 +96,15 @@
       this.elements.pauseButton.addEventListener('click', () => this.callbacks.onTogglePause());
       this.elements.resetButton.addEventListener('click', () => this.callbacks.onReset());
       this.elements.hudMenuButton.addEventListener('click', () => this.callbacks.onOpenMainMenu());
+      this.elements.triangulateBtn.addEventListener('click', () => this.callbacks.onTriangulate());
 
       this.elements.resumeBtn.addEventListener('click', () => this.callbacks.onTogglePause());
       this.elements.pauseLevelsBtn.addEventListener('click', () => this.callbacks.onOpenLevelSelect());
       this.elements.pauseMenuBtn.addEventListener('click', () => this.callbacks.onOpenMainMenu());
+
+      this.elements.victoryNextBtn.addEventListener('click', () => this.callbacks.onNextSector());
+      this.elements.victoryResetBtn.addEventListener('click', () => this.callbacks.onReset());
+      this.elements.victoryMenuBtn.addEventListener('click', () => this.callbacks.onOpenMainMenu());
 
       this.elements.levelSelect.addEventListener('change', (event) => {
         this.callbacks.onSelectLevel(event.target.value);
@@ -147,7 +163,7 @@
         const ringCount = Array.isArray(level.rings) ? level.rings.length : 2;
         const metaSpan = document.createElement('span');
         metaSpan.className = 'sector-card__meta';
-        metaSpan.textContent = `${ringCount} Altitude Rings • ${level.moveBudget} Moves`;
+        metaSpan.textContent = `${ringCount} Rings • ${level.moveBudget} Moves`;
 
         const statusSpan = document.createElement('span');
         statusSpan.className = 'sector-card__status';
@@ -173,12 +189,14 @@
         pointer,
         lastAction,
         settings,
-        moveBudget,
-        movesRemaining,
         dawnProgress,
-        rings
+        rings,
+        budget,
+        alignment,
+        triangulation
       } = gameState;
       const isMenu = gameState.isMenuScreen();
+      const isSolved = Boolean(triangulation && triangulation.isSolved);
 
       this.elements.appShell.classList.toggle('is-menu-mode', isMenu);
 
@@ -188,6 +206,10 @@
       this._toggleScreen(this.elements.manualScreen, status === GAME_STATES.PLAY_MANUAL);
       this._toggleScreen(this.elements.settingsScreen, status === GAME_STATES.SETTINGS);
       this._toggleScreen(this.elements.pauseOverlay, status === GAME_STATES.PAUSED);
+      this._toggleScreen(
+        this.elements.victoryOverlay,
+        status === GAME_STATES.PLAYING && isSolved
+      );
 
       this.elements.levelLabel.textContent = activeLevel
         ? `${activeLevel.code}: ${activeLevel.title}`
@@ -197,6 +219,12 @@
       this.elements.pauseTitle.textContent = activeLevel
         ? `Sector ${activeLevel.code}: ${activeLevel.title}`
         : 'Sector Paused';
+
+      if (isSolved && budget) {
+        this.elements.victorySummary.textContent =
+          `Star bearings locked with ${budget.remaining}/${budget.totalBudget} moves left ` +
+          `(${budget.refundsEarned} exact-match refund${budget.refundsEarned === 1 ? '' : 's'}).`;
+      }
 
       if (activeLevel && this.elements.levelSelect.value !== activeLevel.id) {
         this.elements.levelSelect.value = activeLevel.id;
@@ -208,12 +236,13 @@
 
       this._syncGameplayHud(
         activeLevel,
-        moveBudget,
-        movesRemaining,
+        budget,
         dawnProgress,
         rings,
         gameState.selectedRingIndex,
-        gameState.alignment
+        alignment,
+        triangulation,
+        status
       );
 
       this.elements.settingParticles.checked = settings.particlesEnabled;
@@ -232,17 +261,42 @@
 
     _syncGameplayHud(
       activeLevel,
-      moveBudget,
-      movesRemaining,
+      budget,
       dawnProgress,
       rings,
       selectedRingIndex,
-      alignment
+      alignment,
+      triangulation,
+      status
     ) {
-      const safeBudget = Math.max(moveBudget || 0, 1);
-      const movePercent = Math.max(0, Math.min(100, (movesRemaining / safeBudget) * 100));
-      this.elements.movesValue.textContent = `${movesRemaining} / ${moveBudget}`;
+      const total = budget ? budget.totalBudget : 0;
+      const remaining = budget ? budget.remaining : 0;
+      const safeBudget = Math.max(total, 1);
+      const movePercent = Math.max(0, Math.min(100, (remaining / safeBudget) * 100));
+
+      this.elements.movesValue.textContent = `${remaining} / ${total}`;
       this.elements.movesBar.style.width = `${movePercent}%`;
+      this.elements.movesBar.classList.toggle(
+        'meter-fill--exhausted',
+        Boolean(budget && budget.isExhausted)
+      );
+
+      const showRefund =
+        Boolean(budget && budget.lastEvent === 'REFUNDED' && budget.feedbackTimer > 0);
+      const isExhausted = Boolean(budget && budget.isExhausted);
+
+      this.elements.moveBudgetCard.classList.toggle('is-refunded', showRefund);
+      this.elements.moveBudgetCard.classList.toggle('is-exhausted', isExhausted);
+      this.elements.movesNote.classList.toggle('is-refund', showRefund);
+      this.elements.movesNote.classList.toggle('is-warning', isExhausted);
+
+      if (isExhausted) {
+        this.elements.movesNote.textContent = 'Move budget exhausted — reset or triangulate.';
+      } else if (showRefund) {
+        this.elements.movesNote.textContent = '+1 step refunded for exact bearing match!';
+      } else {
+        this.elements.movesNote.textContent = 'Exact bearing match refunds 1 step.';
+      }
 
       const dawnPercent = Math.max(0, Math.min(100, Math.round(dawnProgress * 100)));
       const dawnPhase = dawnPercent < 35 ? 'Pre-Dawn' : dawnPercent < 75 ? 'Twilight' : 'Daybreak';
@@ -260,14 +314,35 @@
         this.elements.alignmentBadge.classList.toggle('is-aligned', alignment.allAligned);
       }
 
-      this._syncStarReference(rings, selectedRingIndex);
+      if (triangulation) {
+        const isValid = triangulation.status === 'VALID';
+        const isInvalid = triangulation.status === 'INVALID';
+        this.elements.starReferenceCard.classList.toggle('is-valid', isValid);
+        this.elements.starReferenceCard.classList.toggle('is-invalid', isInvalid);
+        this.elements.triangulationStatus.classList.toggle('is-valid', isValid);
+        this.elements.triangulationStatus.classList.toggle('is-invalid', isInvalid);
+        this.elements.triangulationStatus.textContent = triangulation.message;
+        this.elements.triangulateBtn.disabled =
+          status !== GAME_STATES.PLAYING || triangulation.isSolved;
+      }
+
+      this._syncStarReference(rings, triangulation, selectedRingIndex);
     }
 
-    _syncStarReference(rings, selectedRingIndex) {
-      const list = Array.isArray(rings) ? rings : [];
+    _syncStarReference(rings, triangulation, selectedRingIndex) {
+      const ringList = Array.isArray(rings) ? rings : [];
+      const stars =
+        triangulation && Array.isArray(triangulation.referenceStars)
+          ? triangulation.referenceStars
+          : [];
+      const triStatus = triangulation ? triangulation.status : 'IDLE';
+
       const cacheKey =
-        list.map((r) => `${r.id}:${r.currentAngle}:${r.targetBearing}:${r.isAligned}`).join('|') +
-        `|sel:${selectedRingIndex}`;
+        ringList.map((r) => `${r.id}:${r.currentAngle}:${r.isAligned}`).join('|') +
+        '|' +
+        stars.map((s) => `${s.id}:${s.isMatched}`).join('|') +
+        `|sel:${selectedRingIndex}|tri:${triStatus}`;
+
       if (cacheKey === this._lastStarReferenceKey) {
         return;
       }
@@ -305,44 +380,75 @@
       cross.setAttribute('stroke-width', '1');
       svg.appendChild(cross);
 
-      list.forEach((ring, index) => {
-        const rad = ((ring.targetBearing - 90) * Math.PI) / 180;
-        const r = index === 0 ? 48 : 30;
+      // Triangulation polygon connecting the 3+ star reference points
+      if (stars.length >= 3) {
+        const polyPoints = stars
+          .map((star) => {
+            const rad = ((star.bearing - 90) * Math.PI) / 180;
+            const r = star.role === 'anchor' ? 50 : star.linkedRingId === 'outer' ? 46 : 32;
+            const px = 70 + Math.cos(rad) * r;
+            const py = 70 + Math.sin(rad) * r;
+            return `${px.toFixed(1)},${py.toFixed(1)}`;
+          })
+          .join(' ');
+
+        const polygon = document.createElementNS(svgNs, 'polygon');
+        polygon.setAttribute('points', polyPoints);
+        polygon.setAttribute(
+          'fill',
+          triStatus === 'VALID' ? 'rgba(212, 166, 86, 0.18)' : 'none'
+        );
+        polygon.setAttribute(
+          'stroke',
+          triStatus === 'VALID'
+            ? '#f0c97d'
+            : triStatus === 'INVALID'
+              ? '#f87171'
+              : 'rgba(148, 163, 184, 0.35)'
+        );
+        polygon.setAttribute('stroke-width', triStatus === 'VALID' ? '1.5' : '1');
+        if (triStatus !== 'VALID') {
+          polygon.setAttribute('stroke-dasharray', '3 3');
+        }
+        svg.appendChild(polygon);
+      }
+
+      // Draw all 3+ identifiable star reference points on SVG and list
+      stars.forEach((star) => {
+        const rad = ((star.bearing - 90) * Math.PI) / 180;
+        const r = star.role === 'anchor' ? 50 : star.linkedRingId === 'outer' ? 46 : 32;
         const sx = 70 + Math.cos(rad) * r;
         const sy = 70 + Math.sin(rad) * r;
-        const color = index === 0 ? '#f0c97d' : '#38bdf8';
+        const color =
+          star.role === 'anchor'
+            ? '#cbd5e1'
+            : star.linkedRingId === 'outer'
+              ? '#f0c97d'
+              : '#38bdf8';
 
-        const ray = document.createElementNS(svgNs, 'line');
-        ray.setAttribute('x1', '70');
-        ray.setAttribute('y1', '70');
-        ray.setAttribute('x2', sx.toFixed(1));
-        ray.setAttribute('y2', sy.toFixed(1));
-        ray.setAttribute('stroke', color);
-        ray.setAttribute('stroke-width', ring.isAligned ? '2' : '1.2');
-        if (!ring.isAligned) {
-          ray.setAttribute('stroke-dasharray', '3 2');
-          ray.setAttribute('opacity', '0.7');
-        }
-        svg.appendChild(ray);
-
-        if (ring.isAligned) {
+        if (star.isMatched) {
           const halo = document.createElementNS(svgNs, 'circle');
           halo.setAttribute('cx', sx.toFixed(1));
           halo.setAttribute('cy', sy.toFixed(1));
-          halo.setAttribute('r', '7.5');
+          halo.setAttribute('r', '7.2');
           halo.setAttribute('fill', 'none');
           halo.setAttribute('stroke', color);
-          halo.setAttribute('stroke-width', '1.4');
+          halo.setAttribute('stroke-width', '1.3');
           svg.appendChild(halo);
         }
 
-        const star = document.createElementNS(svgNs, 'circle');
-        star.setAttribute('cx', sx.toFixed(1));
-        star.setAttribute('cy', sy.toFixed(1));
-        star.setAttribute('r', ring.isAligned ? '4.8' : '3.8');
-        star.setAttribute('fill', color);
-        svg.appendChild(star);
+        const dotEl = document.createElementNS(svgNs, 'circle');
+        dotEl.setAttribute('cx', sx.toFixed(1));
+        dotEl.setAttribute('cy', sy.toFixed(1));
+        dotEl.setAttribute('r', star.isMatched ? '4.4' : '3.4');
+        dotEl.setAttribute('fill', color);
+        svg.appendChild(dotEl);
+      });
 
+      ringList.forEach((ring, index) => {
+        const linkedStar = stars.find(
+          (s) => s.id === ring.targetStarId || s.linkedRingId === ring.id
+        );
         const item = document.createElement('li');
         item.className = 'bearing-list__item';
         if (index === selectedRingIndex) {
@@ -361,7 +467,7 @@
         }`;
 
         const labelText = document.createElement('span');
-        labelText.textContent = ring.label;
+        labelText.textContent = linkedStar ? `${ring.label} (${linkedStar.name})` : ring.label;
         labelWrap.append(dot, labelText);
 
         const angleText = document.createElement('span');
@@ -372,6 +478,32 @@
         item.append(labelWrap, angleText);
         targetsEl.appendChild(item);
       });
+
+      const anchorStar = stars.find((s) => s.role === 'anchor');
+      if (anchorStar) {
+        const anchorItem = document.createElement('li');
+        anchorItem.className = 'bearing-list__item';
+        if (anchorStar.isMatched) {
+          anchorItem.classList.add('is-aligned');
+        }
+
+        const labelWrap = document.createElement('span');
+        labelWrap.className = 'bearing-list__label';
+
+        const dot = document.createElement('span');
+        dot.className = 'bearing-list__dot bearing-list__dot--anchor';
+
+        const labelText = document.createElement('span');
+        labelText.textContent = `Anchor (${anchorStar.name})`;
+        labelWrap.append(dot, labelText);
+
+        const statusText = document.createElement('span');
+        statusText.className = 'bearing-list__angle';
+        statusText.textContent = `${String(anchorStar.bearing).padStart(3, '0')}°`;
+
+        anchorItem.append(labelWrap, statusText);
+        targetsEl.appendChild(anchorItem);
+      }
     }
 
     _toggleScreen(element, isVisible) {
@@ -387,4 +519,4 @@
   }
 
   namespace.UiManager = UiManager;
-})(window.CobaltAstrolabe);
+})((typeof window !== 'undefined' ? window : globalThis).CobaltAstrolabe);

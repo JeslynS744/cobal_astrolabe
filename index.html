@@ -15,6 +15,8 @@
 
   <!-- Core logic -->
   <script defer src="src/core/astrolabe-system.js"></script>
+  <script defer src="src/core/triangulation-system.js"></script>
+  <script defer src="src/core/move-budget-system.js"></script>
   <script defer src="src/core/game-state.js"></script>
 
   <!-- Controls, Rendering, and UI -->
@@ -81,7 +83,7 @@
               <div class="meter-track" aria-hidden="true">
                 <div class="meter-fill meter-fill--cobalt" id="ui-moves-bar" style="width: 100%"></div>
               </div>
-              <p class="stage-card__note">Exact bearing match refunds 1 step.</p>
+              <p class="stage-card__note" id="ui-moves-note">Exact bearing match refunds 1 step.</p>
             </div>
 
             <div class="stage-card" id="ui-objective-card">
@@ -103,7 +105,7 @@
             <div class="stage-card" id="ui-star-reference-card">
               <div class="stage-card__header">
                 <span class="stage-card__eyebrow">STAR-BEARING REFERENCE</span>
-                <span class="stage-card__tag">TARGET</span>
+                <span class="stage-card__tag">3 STARS</span>
               </div>
               <div class="star-chart">
                 <svg
@@ -114,6 +116,12 @@
                 ></svg>
               </div>
               <ul class="bearing-list" id="ui-star-targets"></ul>
+              <p class="triangulation-status" id="ui-triangulation-status">
+                Align both rings, then confirm triangulation.
+              </p>
+              <button class="ui-btn ui-btn--triangulate" id="ui-triangulate-btn" type="button">
+                Triangulate Bearings
+              </button>
             </div>
 
             <div class="stage-card" id="ui-dawn-card">
@@ -484,6 +492,32 @@
                 <span class="menu-btn__label">Level Selection</span>
               </button>
               <button class="menu-btn menu-btn--secondary" id="ui-pause-menu-btn" type="button">
+                <span class="menu-btn__label">Main Menu</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Screen 6: Sector Triangulated Victory Overlay -->
+        <section
+          class="screen-layer screen-layer--pause is-hidden"
+          id="ui-victory-overlay"
+          aria-live="polite"
+        >
+          <div class="panel-card panel-card--compact">
+            <p class="panel-card__eyebrow">CELESTIAL LOCK CONFIRMED</p>
+            <h2 class="panel-card__title">Bearings Triangulated</h2>
+            <p class="panel-card__lead" id="ui-victory-summary">
+              Star triangle locked before dawn.
+            </p>
+            <div class="pause-actions">
+              <button class="menu-btn menu-btn--primary" id="ui-victory-next-btn" type="button">
+                <span class="menu-btn__label">Next Sector</span>
+              </button>
+              <button class="menu-btn menu-btn--secondary" id="ui-victory-reset-btn" type="button">
+                <span class="menu-btn__label">Replay Sector</span>
+              </button>
+              <button class="menu-btn menu-btn--secondary" id="ui-victory-menu-btn" type="button">
                 <span class="menu-btn__label">Main Menu</span>
               </button>
             </div>
