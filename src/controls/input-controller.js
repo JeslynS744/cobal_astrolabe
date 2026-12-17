@@ -1,7 +1,7 @@
 'use strict';
 
 (function registerInputController(namespace) {
-  const { GAME_CONFIG } = namespace;
+  const { GAME_CONFIG, INPUT_ACTIONS } = namespace;
 
   /**
    * Normalizes keyboard and pointer inputs into logical game actions and coordinates.
@@ -10,7 +10,7 @@
     /**
      * @param {HTMLCanvasElement} canvas
      * @param {object} handlers
-     * @param {(action: string, event: KeyboardEvent) => void} [handlers.onAction]
+     * @param {(action: string, event: Event) => void} [handlers.onAction]
      * @param {(coords: {x: number|null, y: number|null, isInside: boolean, isDown?: boolean}) => void} [handlers.onPointerChange]
      */
     constructor(canvas, handlers = {}) {
@@ -21,6 +21,7 @@
       this._boundPointerDown = this._handlePointerDown.bind(this);
       this._boundPointerUp = this._handlePointerUp.bind(this);
       this._boundPointerLeave = this._handlePointerLeave.bind(this);
+      this._boundWheel = this._handleWheel.bind(this);
     }
 
     /**
@@ -32,6 +33,7 @@
       this.canvas.addEventListener('pointerdown', this._boundPointerDown);
       window.addEventListener('pointerup', this._boundPointerUp);
       this.canvas.addEventListener('pointerleave', this._boundPointerLeave);
+      this.canvas.addEventListener('wheel', this._boundWheel, { passive: false });
     }
 
     /**
@@ -43,6 +45,7 @@
       this.canvas.removeEventListener('pointerdown', this._boundPointerDown);
       window.removeEventListener('pointerup', this._boundPointerUp);
       this.canvas.removeEventListener('pointerleave', this._boundPointerLeave);
+      this.canvas.removeEventListener('wheel', this._boundWheel);
     }
 
     /**
@@ -127,6 +130,17 @@
         return;
       }
       this.handlers.onPointerChange({ x: null, y: null, isInside: false });
+    }
+
+    _handleWheel(event) {
+      if (event.deltaY === 0) {
+        return;
+      }
+      event.preventDefault();
+      if (typeof this.handlers.onAction === 'function') {
+        const action = event.deltaY > 0 ? INPUT_ACTIONS.ROTATE_CW : INPUT_ACTIONS.ROTATE_CCW;
+        this.handlers.onAction(action, event);
+      }
     }
   }
 

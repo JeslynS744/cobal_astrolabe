@@ -210,11 +210,13 @@
         return;
       }
 
-      if (action === INPUT_ACTIONS.CONFIRM) {
+      if (action === INPUT_ACTIONS.CONFIRM_ALIGNMENT) {
         if (this.state.status === GAME_STATES.MAIN_MENU) {
           this.openLevelSelect();
         } else if (this.state.status === GAME_STATES.PAUSED) {
           this.togglePause();
+        } else if (this.state.status === GAME_STATES.PLAYING) {
+          this.state.recordInputAction(action);
         }
         return;
       }
