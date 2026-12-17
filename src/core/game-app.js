@@ -8,6 +8,7 @@
     LEVEL_REGISTRY,
     AstrolabeSystem,
     GameState,
+    ProgressionStore,
     LevelManager,
     InputController,
     CanvasRenderer,
@@ -16,12 +17,13 @@
 
   /**
    * Central game initialization system and runtime coordinator.
-   * Connects state, navigation screens, level progression, input, rendering, and DOM UI.
+   * Connects state, persistence, navigation screens, level progression, input, rendering, and DOM UI.
    */
   class GameApp {
     constructor() {
+      this.progressionStore = new ProgressionStore();
       this.state = new GameState();
-      this.levelManager = new LevelManager(LEVEL_REGISTRY);
+      this.levelManager = new LevelManager(LEVEL_REGISTRY, this.progressionStore);
       this.renderer = null;
       this.inputController = null;
       this.uiManager = null;
@@ -33,10 +35,12 @@
       this._dragAnchorBearing = 0;
       this._boundTick = this._tick.bind(this);
       this._boundResize = this._handleResize.bind(this);
+      this._boundHashChange = this._handleHashNavigation.bind(this);
     }
 
     /**
-     * Initializes all subsystems, loads the default unlocked level, and opens Main Menu.
+     * Initializes all subsystems, hydrates persisted settings & progression,
+     * checks direct URL navigation guards, and opens the landing screen.
      */
     init() {
       const canvas = document.getElementById('game-canvas');
@@ -46,6 +50,7 @@
         throw new Error('Required canvas DOM elements (#game-canvas, #canvas-frame) not found.');
       }
 
+      this._hydrateSettings();
       this.renderer = new CanvasRenderer(canvas, frame);
 
       this.uiManager = new UiManager({
@@ -59,7 +64,8 @@
         onTriangulate: () => this.confirmTriangulation(),
         onTogglePause: () => this.togglePause(),
         onReset: () => this.resetLevel(),
-        onUpdateSettings: (partial) => this.updateSettings(partial)
+        onUpdateSettings: (partial) => this.updateSettings(partial),
+        onResetProgress: () => this.resetProgress()
       });
 
       this.inputController = new InputController(canvas, {
@@ -72,13 +78,51 @@
       this.state.setStatus(GAME_STATES.MAIN_MENU);
 
       this._refreshLevelUi();
+      this._handleHashNavigation();
       this.uiManager.sync(this.state);
 
       this.inputController.attach();
+      window.addEventListener('hashchange', this._boundHashChange);
       this._setupResponsiveResize(frame);
       this._handleResize();
 
       this._startLoop();
+    }
+
+    _hydrateSettings() {
+      const saved = this.progressionStore.load();
+      if (saved && saved.settings) {
+        this.state.updateSettings(saved.settings);
+      }
+    }
+
+    _getRequestedLevelIdFromUrl() {
+      if (typeof window === 'undefined' || !window.location) {
+        return null;
+      }
+      const searchParams = new URLSearchParams(window.location.search || '');
+      if (searchParams.has('level')) {
+        return searchParams.get('level');
+      }
+      const hash = window.location.hash || '';
+      const match = hash.match(/level=([a-z0-9-_]+)/i);
+      return match ? match[1] : null;
+    }
+
+    _handleHashNavigation() {
+      const requestedId = this._getRequestedLevelIdFromUrl();
+      if (!requestedId) {
+        return;
+      }
+
+      if (!this.levelManager.isLevelUnlocked(requestedId)) {
+        this.openLevelSelect(
+          'Access blocked: complete Level 1 before opening locked levels.'
+        );
+        return;
+      }
+
+      this.enterSector(requestedId);
     }
 
     /**
@@ -86,15 +130,18 @@
      */
     openMainMenu() {
       this._clearDrag();
+      this.uiManager.setLevelNotice('');
       this.state.setStatus(GAME_STATES.MAIN_MENU);
       this.uiManager.sync(this.state);
     }
 
     /**
      * Navigates to the Level Selection screen and refreshes lock/unlock cards.
+     * @param {string} [notice]
      */
-    openLevelSelect() {
+    openLevelSelect(notice = '') {
       this._clearDrag();
+      this.uiManager.setLevelNotice(notice);
       this.state.setStatus(GAME_STATES.LEVEL_SELECT);
       this._refreshLevelUi();
       this.uiManager.sync(this.state);
@@ -119,12 +166,14 @@
     }
 
     /**
-     * Enters an unlocked level by ID. Refuses access to locked levels.
+     * Enters an unlocked level by ID with a smooth stage transition.
+     * Refuses access to locked levels.
      * @param {string} levelId
      * @returns {boolean}
      */
     enterSector(levelId) {
       if (!this.levelManager.isLevelUnlocked(levelId)) {
+        this.openLevelSelect('Access blocked: complete Level 1 to unlock Level 2.');
         return false;
       }
 
@@ -134,6 +183,8 @@
       }
 
       this._clearDrag();
+      this.uiManager.setLevelNotice('');
+      this.uiManager.triggerLevelTransition(level);
       this.state.loadLevel(level);
       this.state.setStatus(GAME_STATES.PLAYING);
       this._refreshLevelUi();
@@ -142,11 +193,24 @@
     }
 
     /**
-     * Updates user preferences in state and syncs UI.
+     * Updates user preferences in state, persists to localStorage, and syncs UI.
      * @param {object} partialSettings
      */
     updateSettings(partialSettings) {
       this.state.updateSettings(partialSettings);
+      this.progressionStore.saveSettings(this.state.settings);
+      this.uiManager.sync(this.state);
+    }
+
+    /**
+     * Resets saved level progression while keeping user settings intact.
+     */
+    resetProgress() {
+      this._clearDrag();
+      this.levelManager.resetProgression();
+      this.state.loadLevel(this.levelManager.getCurrentLevel());
+      this._refreshLevelUi();
+      this.uiManager.setLevelNotice('');
       this.uiManager.sync(this.state);
     }
 
@@ -189,7 +253,8 @@
     }
 
     /**
-     * Advances to the next unlocked level if available, or returns to Level Selection.
+     * Advances smoothly to the next unlocked level if available,
+     * or returns to Level Selection.
      */
     nextSector() {
       const next = this.levelManager.nextLevel();
@@ -198,6 +263,7 @@
         return;
       }
       this._clearDrag();
+      this.uiManager.triggerLevelTransition(next);
       this.state.loadLevel(next);
       this.state.setStatus(GAME_STATES.PLAYING);
       this._refreshLevelUi();
@@ -205,8 +271,8 @@
     }
 
     /**
-     * Validates star-bearing triangulation, updates level unlock progression on victory,
-     * and syncs UI.
+     * Validates star-bearing triangulation, saves level completion & summary on victory,
+     * unlocks dependent levels, and syncs UI.
      */
     confirmTriangulation() {
       if (this.state.status !== GAME_STATES.PLAYING) {
@@ -216,7 +282,12 @@
       const result = this.state.confirmTriangulation();
 
       if (result && result.valid && this.state.activeLevel) {
-        this.levelManager.markLevelCompleted(this.state.activeLevel.id);
+        this.levelManager.markLevelCompleted(this.state.activeLevel.id, {
+          movesRemaining: this.state.movesRemaining,
+          totalBudget: this.state.moveBudget,
+          elapsedSeconds: this.state.elapsedSeconds,
+          refundsEarned: this.state.budget ? this.state.budget.refundsEarned : 0
+        });
         this._refreshLevelUi();
       }
 
@@ -238,13 +309,16 @@
         this._resizeObserver.disconnect();
       }
       window.removeEventListener('resize', this._boundResize);
+      window.removeEventListener('hashchange', this._boundHashChange);
     }
 
     _refreshLevelUi() {
       const current = this.levelManager.getCurrentLevel();
-      this.uiManager.populateLevels(
-        this.levelManager.getLevelsWithStatus(),
-        current ? current.id : ''
+      const levelsWithStatus = this.levelManager.getLevelsWithStatus();
+      this.uiManager.populateLevels(levelsWithStatus, current ? current.id : '');
+      this.uiManager.syncActiveLevelSummary(
+        current ? this.levelManager.getLevelSummary(current.id) : null,
+        levelsWithStatus
       );
     }
 

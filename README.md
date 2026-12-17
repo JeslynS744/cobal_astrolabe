@@ -20,8 +20,9 @@ cobalt-astrolobe/
     │   ├── game-state.js           # Core simulation state and timing
     │   └── game-app.js             # Central game initialization and requestAnimationFrame loop
     ├── levels/
-    │   ├── level-registry.js       # Static placeholder sector/level definitions
-    │   └── level-manager.js        # Level selection and progression manager
+    │   ├── level-registry.js       # Level definitions, star targets, budgets, tremor params
+    │   ├── progression-store.js    # localStorage persistence for unlocks, summaries & settings
+    │   └── level-manager.js        # Level selection, lock/unlock progression & summaries
     ├── controls/
     │   └── input-controller.js     # Keyboard & logical-coordinate pointer input normalizer
     ├── rendering/

@@ -11,6 +11,7 @@
 
   <!-- Levels -->
   <script defer src="src/levels/level-registry.js"></script>
+  <script defer src="src/levels/progression-store.js"></script>
   <script defer src="src/levels/level-manager.js"></script>
 
   <!-- Core logic -->
@@ -87,6 +88,19 @@
               <p class="stage-card__note" id="ui-moves-note">Exact bearing match refunds 1 step.</p>
             </div>
 
+            <div class="stage-card" id="ui-dawn-card">
+              <div class="stage-card__header">
+                <span class="stage-card__eyebrow">DAWN PROGRESS</span>
+                <span class="stage-card__badge stage-card__badge--gold" id="ui-dawn-value">
+                  0% &bull; Pre-Dawn
+                </span>
+              </div>
+              <div class="meter-track" aria-hidden="true">
+                <div class="meter-fill meter-fill--dawn" id="ui-dawn-bar" style="width: 0%"></div>
+              </div>
+              <p class="stage-card__note">Triangulate all bearings before daybreak.</p>
+            </div>
+
             <div class="stage-card" id="ui-objective-card">
               <div class="stage-card__header">
                 <span class="stage-card__eyebrow">OBJECTIVE</span>
@@ -126,19 +140,6 @@
               <button class="ui-btn ui-btn--triangulate" id="ui-triangulate-btn" type="button">
                 Triangulate Bearings
               </button>
-            </div>
-
-            <div class="stage-card" id="ui-dawn-card">
-              <div class="stage-card__header">
-                <span class="stage-card__eyebrow">DAWN PROGRESS</span>
-                <span class="stage-card__badge stage-card__badge--gold" id="ui-dawn-value">
-                  0% &bull; Pre-Dawn
-                </span>
-              </div>
-              <div class="meter-track" aria-hidden="true">
-                <div class="meter-fill meter-fill--dawn" id="ui-dawn-bar" style="width: 0%"></div>
-              </div>
-              <p class="stage-card__note">Triangulate all bearings before daybreak.</p>
             </div>
           </aside>
         </section>
@@ -199,6 +200,7 @@
             <p class="panel-card__lead">
               Select an unlocked expedition level below. Complete Level 1 to unlock Level 2.
             </p>
+            <p class="level-notice is-hidden" id="ui-level-select-notice" role="status"></p>
 
             <div class="sector-grid sector-grid--two" id="ui-sector-grid"></div>
           </div>
@@ -471,6 +473,16 @@
                   <span class="range-control__value" id="ui-setting-volume-value">75%</span>
                 </div>
               </div>
+
+              <div class="setting-row setting-row--range">
+                <span class="setting-row__info">
+                  <strong>Saved Progression</strong>
+                  <small id="ui-progress-status">Level unlocks and best records saved locally</small>
+                </span>
+                <button class="ui-btn ui-btn--danger" id="ui-reset-progress-btn" type="button">
+                  Reset Progress
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -513,6 +525,7 @@
             <p class="panel-card__lead" id="ui-victory-summary">
               Star triangle locked before dawn.
             </p>
+            <p class="victory-record is-hidden" id="ui-victory-record"></p>
             <div class="pause-actions">
               <button class="menu-btn menu-btn--primary" id="ui-victory-next-btn" type="button">
                 <span class="menu-btn__label">Next Level</span>
@@ -549,6 +562,14 @@
             </div>
           </div>
         </section>
+
+        <!-- Smooth Level Transition Veil -->
+        <div class="stage-transition" id="ui-stage-transition" aria-hidden="true">
+          <div class="stage-transition__content">
+            <span class="stage-transition__eyebrow" id="ui-transition-eyebrow">CALIBRATING SECTOR</span>
+            <strong class="stage-transition__title" id="ui-transition-title">Cobalt Astrolabe</strong>
+          </div>
+        </div>
       </div>
     </main>
 

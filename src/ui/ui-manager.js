@@ -5,7 +5,8 @@
 
   /**
    * Controls DOM screens (Main Menu, Level Selection, Play Manual, Settings,
-   * Pause Overlay, Victory Overlay, Game Over Overlay) and the gameplay HUD.
+   * Pause Overlay, Victory Overlay, Game Over Overlay), level transition veil,
+   * completion summaries, and the gameplay HUD.
    */
   class UiManager {
     /**
@@ -21,11 +22,15 @@
      * @param {() => void} callbacks.onTogglePause
      * @param {() => void} callbacks.onReset
      * @param {(partial: object) => void} callbacks.onUpdateSettings
+     * @param {() => void} callbacks.onResetProgress
      */
     constructor(callbacks) {
       this.callbacks = callbacks;
       this._lastStarReferenceKey = '';
       this._hasNextUnlockedLevel = false;
+      this._activeLevelSummary = null;
+      this._transitionTimeoutId = null;
+
       this.elements = {
         appShell: document.getElementById('app-shell'),
         levelLabel: document.getElementById('ui-level-label'),
@@ -57,6 +62,7 @@
 
         mainMenuScreen: document.getElementById('ui-main-menu'),
         levelSelectScreen: document.getElementById('ui-level-select-screen'),
+        levelSelectNotice: document.getElementById('ui-level-select-notice'),
         manualScreen: document.getElementById('ui-manual-screen'),
         settingsScreen: document.getElementById('ui-settings-screen'),
         pauseOverlay: document.getElementById('ui-pause-overlay'),
@@ -64,6 +70,7 @@
 
         victoryOverlay: document.getElementById('ui-victory-overlay'),
         victorySummary: document.getElementById('ui-victory-summary'),
+        victoryRecord: document.getElementById('ui-victory-record'),
         victoryNextBtn: document.getElementById('ui-victory-next-btn'),
         victoryResetBtn: document.getElementById('ui-victory-reset-btn'),
         victoryLevelsBtn: document.getElementById('ui-victory-levels-btn'),
@@ -73,6 +80,10 @@
         gameOverSummary: document.getElementById('ui-gameover-summary'),
         gameOverResetBtn: document.getElementById('ui-gameover-reset-btn'),
         gameOverLevelsBtn: document.getElementById('ui-gameover-levels-btn'),
+
+        stageTransition: document.getElementById('ui-stage-transition'),
+        transitionEyebrow: document.getElementById('ui-transition-eyebrow'),
+        transitionTitle: document.getElementById('ui-transition-title'),
 
         playBtn: document.getElementById('ui-menu-play-btn'),
         manualBtn: document.getElementById('ui-menu-manual-btn'),
@@ -89,7 +100,9 @@
         settingMotion: document.getElementById('ui-setting-motion'),
         settingTelemetry: document.getElementById('ui-setting-telemetry'),
         settingVolume: document.getElementById('ui-setting-volume'),
-        settingVolumeValue: document.getElementById('ui-setting-volume-value')
+        settingVolumeValue: document.getElementById('ui-setting-volume-value'),
+        progressStatus: document.getElementById('ui-progress-status'),
+        resetProgressBtn: document.getElementById('ui-reset-progress-btn')
       };
 
       this._bindEvents();
@@ -145,11 +158,66 @@
         this.elements.settingVolumeValue.textContent = `${volume}%`;
         this.callbacks.onUpdateSettings({ masterVolume: volume });
       });
+
+      this.elements.resetProgressBtn.addEventListener('click', () => {
+        this.callbacks.onResetProgress();
+      });
+    }
+
+    /**
+     * Shows or clears a Level Selection access/status notice.
+     * @param {string} message
+     */
+    setLevelNotice(message) {
+      const el = this.elements.levelSelectNotice;
+      if (!message) {
+        el.textContent = '';
+        el.classList.add('is-hidden');
+        return;
+      }
+      el.textContent = message;
+      el.classList.remove('is-hidden');
+    }
+
+    /**
+     * Updates cached level completion summary & settings progress indicator.
+     * @param {object|null} summary
+     * @param {object[]} levelsWithStatus
+     */
+    syncActiveLevelSummary(summary, levelsWithStatus = []) {
+      this._activeLevelSummary = summary;
+      const completedCount = levelsWithStatus.filter((lvl) => lvl.isCompleted).length;
+      const totalCount = levelsWithStatus.length;
+      this.elements.progressStatus.textContent =
+        `${completedCount} / ${totalCount} levels completed (saved in browser localStorage)`;
+    }
+
+    /**
+     * Plays a smooth transition veil when entering or advancing between levels.
+     * @param {object} level
+     */
+    triggerLevelTransition(level) {
+      if (!level || !this.elements.stageTransition) {
+        return;
+      }
+
+      if (this._transitionTimeoutId !== null) {
+        clearTimeout(this._transitionTimeoutId);
+      }
+
+      this.elements.transitionEyebrow.textContent = `ENTERING LEVEL ${level.code}`;
+      this.elements.transitionTitle.textContent = level.title;
+      this.elements.stageTransition.classList.add('is-active');
+
+      this._transitionTimeoutId = setTimeout(() => {
+        this.elements.stageTransition.classList.remove('is-active');
+        this._transitionTimeoutId = null;
+      }, 420);
     }
 
     /**
      * Populates both the HUD level dropdown and the Level Selection cards
-     * with locked/unlocked states, difficulty, and short descriptions.
+     * with locked/unlocked states, difficulty, description, and completion summaries.
      * @param {readonly object[]} levels
      * @param {string} activeLevelId
      */
@@ -167,6 +235,7 @@
       levels.forEach((level) => {
         const isUnlocked = level.isUnlocked !== false;
         const isCompleted = Boolean(level.isCompleted);
+        const summary = level.completionSummary || null;
 
         const option = document.createElement('option');
         option.value = level.id;
@@ -222,6 +291,18 @@
         metaSpan.className = 'sector-card__meta';
         metaSpan.textContent = `${ringCount} Rings • ${level.moveBudget} Moves • ${level.dawnDurationSeconds}s Dawn`;
 
+        card.append(topRow, titleSpan, diffSpan, descPara, metaSpan);
+
+        if (isCompleted && summary) {
+          const summaryDiv = document.createElement('div');
+          summaryDiv.className = 'sector-card__summary';
+          summaryDiv.textContent =
+            `Best: ${this._formatTime(summary.bestTimeSeconds)} • ` +
+            `${summary.bestMovesRemaining}/${summary.totalBudget} Moves Left • ` +
+            `Cleared ${summary.completions}x`;
+          card.appendChild(summaryDiv);
+        }
+
         const statusSpan = document.createElement('span');
         statusSpan.className = 'sector-card__status';
         statusSpan.textContent = isUnlocked
@@ -230,7 +311,7 @@
             : 'PLAY LEVEL ->'
           : 'COMPLETE LEVEL 1 TO UNLOCK';
 
-        card.append(topRow, titleSpan, diffSpan, descPara, metaSpan, statusSpan);
+        card.appendChild(statusSpan);
         if (isUnlocked) {
           card.addEventListener('click', () => {
             this.callbacks.onEnterSector(level.id);
@@ -287,6 +368,17 @@
           `${activeLevel.title} completed in ${this._formatTime(elapsedSeconds)} with ` +
           `${budget.remaining}/${budget.totalBudget} moves left ` +
           `(${budget.refundsEarned} exact-match refund${budget.refundsEarned === 1 ? '' : 's'}).`;
+
+        if (this._activeLevelSummary) {
+          this.elements.victoryRecord.textContent =
+            `Personal Best: ${this._formatTime(this._activeLevelSummary.bestTimeSeconds)} • ` +
+            `${this._activeLevelSummary.bestMovesRemaining}/${this._activeLevelSummary.totalBudget} Moves Left • ` +
+            `Completions: ${this._activeLevelSummary.completions}`;
+          this.elements.victoryRecord.classList.remove('is-hidden');
+        } else {
+          this.elements.victoryRecord.classList.add('is-hidden');
+        }
+
         this.elements.victoryNextBtn.style.display = this._hasNextUnlockedLevel ? 'flex' : 'none';
       }
 
