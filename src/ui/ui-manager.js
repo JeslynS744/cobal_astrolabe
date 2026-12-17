@@ -49,6 +49,7 @@
         movesNote: document.getElementById('ui-moves-note'),
         alignmentBadge: document.getElementById('ui-alignment-badge'),
         objectiveText: document.getElementById('ui-objective-text'),
+        selectedRingLabel: document.getElementById('ui-selected-ring-label'),
         shaftStatus: document.getElementById('ui-shaft-status'),
         starReferenceCard: document.getElementById('ui-star-reference-card'),
         starCountBadge: document.getElementById('ui-star-count-badge'),
@@ -92,15 +93,19 @@
         manualBackBtn: document.getElementById('ui-manual-back-btn'),
         settingsBackBtn: document.getElementById('ui-settings-back-btn'),
         resumeBtn: document.getElementById('ui-resume-btn'),
+        pauseResetBtn: document.getElementById('ui-pause-reset-btn'),
         pauseLevelsBtn: document.getElementById('ui-pause-levels-btn'),
         pauseMenuBtn: document.getElementById('ui-pause-menu-btn'),
 
         sectorGrid: document.getElementById('ui-sector-grid'),
+        settingAudio: document.getElementById('ui-setting-audio'),
+        settingMusicVolume: document.getElementById('ui-setting-music-volume'),
+        settingMusicVolumeValue: document.getElementById('ui-setting-music-volume-value'),
+        settingSfxVolume: document.getElementById('ui-setting-sfx-volume'),
+        settingSfxVolumeValue: document.getElementById('ui-setting-sfx-volume-value'),
         settingParticles: document.getElementById('ui-setting-particles'),
         settingMotion: document.getElementById('ui-setting-motion'),
         settingTelemetry: document.getElementById('ui-setting-telemetry'),
-        settingVolume: document.getElementById('ui-setting-volume'),
-        settingVolumeValue: document.getElementById('ui-setting-volume-value'),
         progressStatus: document.getElementById('ui-progress-status'),
         resetProgressBtn: document.getElementById('ui-reset-progress-btn')
       };
@@ -123,6 +128,7 @@
       this.elements.triangulateBtn.addEventListener('click', () => this.callbacks.onTriangulate());
 
       this.elements.resumeBtn.addEventListener('click', () => this.callbacks.onTogglePause());
+      this.elements.pauseResetBtn.addEventListener('click', () => this.callbacks.onReset());
       this.elements.pauseLevelsBtn.addEventListener('click', () => this.callbacks.onOpenLevelSelect());
       this.elements.pauseMenuBtn.addEventListener('click', () => this.callbacks.onOpenMainMenu());
 
@@ -141,6 +147,22 @@
         this.callbacks.onSelectLevel(event.target.value);
       });
 
+      this.elements.settingAudio.addEventListener('change', (event) => {
+        this.callbacks.onUpdateSettings({ audioEnabled: event.target.checked });
+      });
+
+      this.elements.settingMusicVolume.addEventListener('input', (event) => {
+        const musicVolume = Number(event.target.value);
+        this.elements.settingMusicVolumeValue.textContent = `${musicVolume}%`;
+        this.callbacks.onUpdateSettings({ musicVolume });
+      });
+
+      this.elements.settingSfxVolume.addEventListener('input', (event) => {
+        const sfxVolume = Number(event.target.value);
+        this.elements.settingSfxVolumeValue.textContent = `${sfxVolume}%`;
+        this.callbacks.onUpdateSettings({ sfxVolume });
+      });
+
       this.elements.settingParticles.addEventListener('change', (event) => {
         this.callbacks.onUpdateSettings({ particlesEnabled: event.target.checked });
       });
@@ -151,12 +173,6 @@
 
       this.elements.settingTelemetry.addEventListener('change', (event) => {
         this.callbacks.onUpdateSettings({ showTelemetry: event.target.checked });
-      });
-
-      this.elements.settingVolume.addEventListener('input', (event) => {
-        const volume = Number(event.target.value);
-        this.elements.settingVolumeValue.textContent = `${volume}%`;
-        this.callbacks.onUpdateSettings({ masterVolume: volume });
       });
 
       this.elements.resetProgressBtn.addEventListener('click', () => {
@@ -411,11 +427,18 @@
         status
       );
 
+      this.elements.settingAudio.checked = settings.audioEnabled !== false;
+      const musicVol = Number.isFinite(settings.musicVolume) ? settings.musicVolume : 55;
+      const sfxVol = Number.isFinite(settings.sfxVolume) ? settings.sfxVolume : 80;
+      this.elements.settingMusicVolume.value = String(musicVol);
+      this.elements.settingMusicVolumeValue.textContent = `${musicVol}%`;
+      this.elements.settingSfxVolume.value = String(sfxVol);
+      this.elements.settingSfxVolumeValue.textContent = `${sfxVol}%`;
+      this.elements.settingMusicVolume.disabled = settings.audioEnabled === false;
+      this.elements.settingSfxVolume.disabled = settings.audioEnabled === false;
       this.elements.settingParticles.checked = settings.particlesEnabled;
       this.elements.settingMotion.checked = settings.ambientMotion;
       this.elements.settingTelemetry.checked = settings.showTelemetry;
-      this.elements.settingVolume.value = String(settings.masterVolume);
-      this.elements.settingVolumeValue.textContent = `${settings.masterVolume}%`;
 
       this.elements.telemetryLabel.style.visibility = settings.showTelemetry ? 'visible' : 'hidden';
       const pointerText =
@@ -494,6 +517,16 @@
           this.elements.shaftStatus.textContent = 'Shaft Stability: Calm (No Tremors)';
           this.elements.shaftStatus.classList.remove('is-warning', 'is-refund');
         }
+      }
+
+      const activeRing = Array.isArray(rings) ? rings[selectedRingIndex] : null;
+      if (activeRing) {
+        const deg = String(activeRing.currentAngle).padStart(3, '0');
+        const stateTag = activeRing.isAligned ? ' • ALIGNED' : '';
+        this.elements.selectedRingLabel.textContent =
+          `Active Ring: ${activeRing.label} (${deg}°)${stateTag}`;
+      } else {
+        this.elements.selectedRingLabel.textContent = 'Active Ring: --';
       }
 
       if (triangulation && Array.isArray(triangulation.referenceStars)) {
@@ -639,13 +672,19 @@
           (s) => s.id === ring.targetStarId || s.linkedRingId === ring.id
         );
         const item = document.createElement('li');
-        item.className = 'bearing-list__item';
+        item.className = 'bearing-list__item bearing-list__item--ring';
         if (index === selectedRingIndex) {
           item.classList.add('is-active');
         }
         if (ring.isAligned) {
           item.classList.add('is-aligned');
         }
+        item.title = `Click to select ${ring.label}`;
+        item.addEventListener('click', () => {
+          if (typeof this.callbacks.onSelectRing === 'function') {
+            this.callbacks.onSelectRing(index);
+          }
+        });
 
         const labelWrap = document.createElement('span');
         labelWrap.className = 'bearing-list__label';

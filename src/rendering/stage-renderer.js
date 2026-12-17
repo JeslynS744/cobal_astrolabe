@@ -343,6 +343,43 @@
       // 4. Central Brass & Cobalt-Alloy Pivot Hub
       this._drawPivotHub(ctx, THEME);
 
+      // 5. Crisp Selected Ring State Badge below chassis
+      this._drawSelectedRingBadge(ctx, gameState, THEME);
+
+      ctx.restore();
+    }
+
+    _drawSelectedRingBadge(ctx, gameState, THEME) {
+      const rings = gameState.rings || [];
+      const selected = rings[gameState.selectedRingIndex];
+      if (!selected) {
+        return;
+      }
+
+      const angleStr = String(selected.currentAngle).padStart(3, '0');
+      const statusText = selected.isAligned ? 'ALIGNED' : 'SELECT';
+      const label = `${selected.label.toUpperCase()} • ${angleStr}° • ${statusText}`;
+      const badgeColor = gameState.selectedRingIndex === 0 ? THEME.GOLD_BRIGHT : THEME.COBALT_CYAN;
+
+      ctx.save();
+      ctx.font = '600 11px "Cascadia Code", "Consolas", monospace';
+      const textWidth = ctx.measureText(label).width;
+      const boxW = textWidth + 24;
+      const boxH = 22;
+      const boxY = 266;
+
+      ctx.fillStyle = 'rgba(7, 17, 38, 0.86)';
+      ctx.strokeStyle = badgeColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(-boxW * 0.5, boxY, boxW, boxH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = badgeColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 0, boxY + boxH * 0.5 + 0.5);
       ctx.restore();
     }
 

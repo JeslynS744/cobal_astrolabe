@@ -19,6 +19,7 @@
   <script defer src="src/core/triangulation-system.js"></script>
   <script defer src="src/core/move-budget-system.js"></script>
   <script defer src="src/core/tremor-system.js"></script>
+  <script defer src="src/core/audio-system.js"></script>
   <script defer src="src/core/game-state.js"></script>
 
   <!-- Controls, Rendering, and UI -->
@@ -109,8 +110,11 @@
               <p class="stage-card__body" id="ui-objective-text">
                 Align the two cobalt-alloy altitude rings to match the target star bearings before dawn.
               </p>
+              <p class="stage-card__selected" id="ui-selected-ring-label">
+                Active Ring: Outer Ring (090°)
+              </p>
               <div class="stage-card__hints">
-                <span><kbd>W</kbd>/<kbd>S</kbd> Select Ring</span>
+                <span><kbd>W</kbd>/<kbd>S</kbd> or <kbd>1</kbd>/<kbd>2</kbd> Select</span>
                 <span><kbd>A</kbd>/<kbd>D</kbd> Rotate</span>
               </div>
               <p class="stage-card__note" id="ui-shaft-status">
@@ -420,7 +424,7 @@
           id="ui-settings-screen"
           aria-label="Settings"
         >
-          <div class="panel-card">
+          <div class="panel-card panel-card--settings">
             <header class="panel-card__header">
               <div>
                 <p class="panel-card__eyebrow">INSTRUMENT // PREFERENCES</p>
@@ -432,6 +436,50 @@
             </header>
 
             <div class="settings-list">
+              <label class="setting-row" for="ui-setting-audio">
+                <span class="setting-row__info">
+                  <strong>Master Audio</strong>
+                  <small>Enable or mute subterranean music and ring sound effects</small>
+                </span>
+                <input class="ui-toggle" id="ui-setting-audio" type="checkbox" checked>
+              </label>
+
+              <div class="setting-row setting-row--range">
+                <span class="setting-row__info">
+                  <strong>Music Volume</strong>
+                  <small>Adjust ambient cobalt-cavern harmonic drone level</small>
+                </span>
+                <div class="range-control">
+                  <input
+                    class="ui-range"
+                    id="ui-setting-music-volume"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="55"
+                  >
+                  <span class="range-control__value" id="ui-setting-music-volume-value">55%</span>
+                </div>
+              </div>
+
+              <div class="setting-row setting-row--range">
+                <span class="setting-row__info">
+                  <strong>Sound-Effects Volume</strong>
+                  <small>Adjust astrolabe rotation, lock chime, and tremor alerts</small>
+                </span>
+                <div class="range-control">
+                  <input
+                    class="ui-range"
+                    id="ui-setting-sfx-volume"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="80"
+                  >
+                  <span class="range-control__value" id="ui-setting-sfx-volume-value">80%</span>
+                </div>
+              </div>
+
               <label class="setting-row" for="ui-setting-particles">
                 <span class="setting-row__info">
                   <strong>Cobalt Mine Particles</strong>
@@ -458,24 +506,6 @@
 
               <div class="setting-row setting-row--range">
                 <span class="setting-row__info">
-                  <strong>Master Audio Volume</strong>
-                  <small>Reserved for upcoming subterranean ambience &amp; chimes</small>
-                </span>
-                <div class="range-control">
-                  <input
-                    class="ui-range"
-                    id="ui-setting-volume"
-                    type="range"
-                    min="0"
-                    max="100"
-                    value="75"
-                  >
-                  <span class="range-control__value" id="ui-setting-volume-value">75%</span>
-                </div>
-              </div>
-
-              <div class="setting-row setting-row--range">
-                <span class="setting-row__info">
                   <strong>Saved Progression</strong>
                   <small id="ui-progress-status">Level unlocks and best records saved locally</small>
                 </span>
@@ -495,19 +525,22 @@
         >
           <div class="panel-card panel-card--compact">
             <p class="panel-card__eyebrow">SIMULATION PAUSED</p>
-            <h2 class="panel-card__title" id="ui-pause-title">Sector Paused</h2>
+            <h2 class="panel-card__title" id="ui-pause-title">Level Paused</h2>
             <p class="panel-card__lead">
-              Press <kbd>Space</kbd>, <kbd>P</kbd>, or choose an option below.
+              Timers frozen. Press <kbd>Space</kbd>, <kbd>P</kbd>, or choose an option below.
             </p>
             <div class="pause-actions">
               <button class="menu-btn menu-btn--primary" id="ui-resume-btn" type="button">
-                <span class="menu-btn__label">Resume Stage</span>
+                <span class="menu-btn__label">Resume</span>
+              </button>
+              <button class="menu-btn menu-btn--secondary" id="ui-pause-reset-btn" type="button">
+                <span class="menu-btn__label">Restart Level</span>
               </button>
               <button class="menu-btn menu-btn--secondary" id="ui-pause-levels-btn" type="button">
                 <span class="menu-btn__label">Level Selection</span>
               </button>
               <button class="menu-btn menu-btn--secondary" id="ui-pause-menu-btn" type="button">
-                <span class="menu-btn__label">Main Menu</span>
+                <span class="menu-btn__label">Return to Main Menu</span>
               </button>
             </div>
           </div>
