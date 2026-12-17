@@ -45,7 +45,7 @@ _globalRoot.CobaltAstrolabe = _globalRoot.CobaltAstrolabe || {};
 
   const GAME_CONFIG = Object.freeze({
     TITLE: 'COBALT ASTROLABE',
-    VERSION: '0.3.0-stage',
+    VERSION: '1.0.0',
     LOGICAL_WIDTH: 1280,
     LOGICAL_HEIGHT: 720,
     MAX_DELTA_SECONDS: 0.05,
