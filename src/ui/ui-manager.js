@@ -37,6 +37,7 @@
         stateLabel: document.getElementById('ui-state-label'),
         timerLabel: document.getElementById('ui-timer-label'),
         levelSelect: document.getElementById('ui-level-select'),
+        muteButton: document.getElementById('ui-mute-btn'),
         pauseButton: document.getElementById('ui-pause-btn'),
         resetButton: document.getElementById('ui-reset-btn'),
         hudMenuButton: document.getElementById('ui-hud-menu-btn'),
@@ -122,6 +123,11 @@
       this.elements.manualBackBtn.addEventListener('click', () => this.callbacks.onOpenMainMenu());
       this.elements.settingsBackBtn.addEventListener('click', () => this.callbacks.onOpenMainMenu());
 
+      this.elements.muteButton.addEventListener('click', () => {
+        if (typeof this.callbacks.onToggleMute === 'function') {
+          this.callbacks.onToggleMute();
+        }
+      });
       this.elements.pauseButton.addEventListener('click', () => this.callbacks.onTogglePause());
       this.elements.resetButton.addEventListener('click', () => this.callbacks.onReset());
       this.elements.hudMenuButton.addEventListener('click', () => this.callbacks.onOpenMainMenu());
@@ -414,6 +420,9 @@
       const canPause = status === GAME_STATES.PLAYING || status === GAME_STATES.PAUSED;
       this.elements.pauseButton.disabled = !canPause;
       this.elements.pauseButton.textContent = status === GAME_STATES.PAUSED ? 'Resume' : 'Pause';
+      const audioOn = settings.audioEnabled !== false;
+      this.elements.muteButton.textContent = audioOn ? 'Audio: On' : 'Muted';
+      this.elements.muteButton.setAttribute('aria-pressed', String(!audioOn));
 
       this._syncGameplayHud(
         activeLevel,

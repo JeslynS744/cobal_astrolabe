@@ -66,6 +66,7 @@
         onNextSector: () => this.nextSector(),
         onTriangulate: () => this.confirmTriangulation(),
         onTogglePause: () => this.togglePause(),
+        onToggleMute: () => this.toggleMute(),
         onReset: () => this.resetLevel(),
         onUpdateSettings: (partial) => this.updateSettings(partial),
         onResetProgress: () => this.resetProgress()
@@ -208,6 +209,14 @@
     }
 
     /**
+     * Toggles global audio mute/unmute and persists the preference.
+     */
+    toggleMute() {
+      const nextAudioEnabled = this.state.settings.audioEnabled === false;
+      this.updateSettings({ audioEnabled: nextAudioEnabled });
+    }
+
+    /**
      * Selects a specific altitude ring by index while playing.
      * @param {number} ringIndex
      */
@@ -306,7 +315,7 @@
         });
         this._refreshLevelUi();
       } else {
-        this.audioSystem.playError();
+        this.audioSystem.playIncorrectAlignment();
       }
 
       this.uiManager.sync(this.state);
@@ -539,7 +548,24 @@
 
       const deltaSeconds = Math.min(Math.max(rawDelta, 0), GAME_CONFIG.MAX_DELTA_SECONDS);
 
+      const prevStatus = this.state.status;
+      const prevTremorPhase = this.state.tremor ? this.state.tremor.phase : 'DISABLED';
+
       this.state.update(deltaSeconds);
+
+      const nextTremorPhase = this.state.tremor ? this.state.tremor.phase : 'DISABLED';
+      if (prevTremorPhase !== nextTremorPhase) {
+        if (nextTremorPhase === 'WARNING') {
+          this.audioSystem.playTremorWarning();
+        } else if (nextTremorPhase === 'ACTIVE') {
+          this.audioSystem.playTremorImpact();
+        }
+      }
+
+      if (prevStatus !== GAME_STATES.GAME_OVER && this.state.status === GAME_STATES.GAME_OVER) {
+        this.audioSystem.playGameOver();
+      }
+
       this.renderer.render(this.state);
 
       if (!this.state.isMenuScreen()) {

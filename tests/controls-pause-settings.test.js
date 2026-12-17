@@ -181,10 +181,28 @@ function runSettingsPersistenceTests() {
   storeA.saveSettings(stateA.settings);
 
   // Safe no-op audio calls when AudioContext is absent / muted
+  assert.equal(audio.isMuted(), true);
   audio.playRotate();
   audio.playMatch();
+  audio.playIncorrectAlignment();
+  audio.playTremorWarning();
+  audio.playTremorImpact();
   audio.playVictory();
+  audio.playGameOver();
   audio.playError();
+
+  // Triangulation animation advances cleanly on VICTORY
+  const animState = new GameState();
+  animState.loadLevel(LEVEL_REGISTRY[0]);
+  animState.setStatus(GAME_STATES.PLAYING);
+  for (let i = 0; i < 3; i += 1) animState.rotateRing(1, 0);
+  for (let i = 0; i < 4; i += 1) animState.rotateRing(1, 1);
+  assert.equal(animState.confirmTriangulation().valid, true);
+  assert.equal(animState.triangulation.lockAnimProgress, 0);
+  animState.update(0.3);
+  assert.ok(animState.triangulation.lockAnimProgress > 0);
+  animState.update(0.5);
+  assert.equal(animState.triangulation.lockAnimProgress, 1);
 
   // Simulated browser refresh
   const storeB = new ProgressionStore(storage);

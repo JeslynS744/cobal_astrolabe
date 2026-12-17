@@ -3,7 +3,7 @@
 (function registerAudioSystem(namespace) {
   /**
    * Lightweight Web Audio API manager for ambient subterranean music and SFX.
-   * Safe no-op in headless/Node environments without AudioContext.
+   * Supports mute toggling, music volume, and SFX volume safely across environments.
    */
   class AudioSystem {
     constructor() {
@@ -15,6 +15,14 @@
         musicVolume: 55,
         sfxVolume: 80
       };
+    }
+
+    /**
+     * Returns true when audio is currently muted.
+     * @returns {boolean}
+     */
+    isMuted() {
+      return this.settings.audioEnabled === false;
     }
 
     /**
@@ -89,22 +97,54 @@
       });
     }
 
+    /** Crisp mechanical astrolabe ring click. */
     playRotate() {
-      this._playTone(330, 0.06, 'triangle', 0.14);
+      this._playTone(320, 0.05, 'triangle', 0.13, 0);
+      this._playTone(480, 0.035, 'sine', 0.07, 0.015);
     }
 
+    /** Resonant harmonic chime on exact ring alignment. */
     playMatch() {
-      this._playTone(587.33, 0.16, 'sine', 0.22);
+      this._playTone(587.33, 0.14, 'sine', 0.18, 0);
+      this._playTone(880.0, 0.22, 'sine', 0.18, 0.07);
     }
 
-    playVictory() {
-      this._playTone(523.25, 0.14, 'sine', 0.22, 0);
-      this._playTone(659.25, 0.16, 'sine', 0.22, 0.09);
-      this._playTone(783.99, 0.26, 'sine', 0.24, 0.18);
+    /** Muted low double-thud when triangulation fails or alignment misses. */
+    playIncorrectAlignment() {
+      this._playTone(196, 0.11, 'triangle', 0.16, 0);
+      this._playTone(146.83, 0.18, 'triangle', 0.15, 0.09);
     }
 
+    /** Alias for backwards compatibility. */
     playError() {
-      this._playTone(170, 0.16, 'sawtooth', 0.12);
+      this.playIncorrectAlignment();
+    }
+
+    /** Subterranean warning pulse before magnetic tremor impact. */
+    playTremorWarning() {
+      this._playTone(233.08, 0.12, 'sine', 0.16, 0);
+      this._playTone(293.66, 0.16, 'sine', 0.16, 0.14);
+    }
+
+    /** Deep seismic resonance on tremor impact. */
+    playTremorImpact() {
+      this._playTone(98.0, 0.28, 'triangle', 0.22, 0);
+      this._playTone(65.41, 0.36, 'sine', 0.22, 0.04);
+    }
+
+    /** Celestial triumph arpeggio on puzzle completion. */
+    playVictory() {
+      this._playTone(523.25, 0.14, 'sine', 0.2, 0);
+      this._playTone(659.25, 0.15, 'sine', 0.2, 0.09);
+      this._playTone(783.99, 0.18, 'sine', 0.2, 0.18);
+      this._playTone(1046.5, 0.32, 'sine', 0.22, 0.27);
+    }
+
+    /** Descending minor cadence on failure (budget exhausted or dawn reached). */
+    playGameOver() {
+      this._playTone(329.63, 0.16, 'triangle', 0.18, 0);
+      this._playTone(261.63, 0.18, 'triangle', 0.18, 0.14);
+      this._playTone(196.0, 0.32, 'sine', 0.2, 0.28);
     }
 
     _playTone(freq, duration, type, baseGain, delaySeconds = 0) {
