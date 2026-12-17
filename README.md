@@ -13,7 +13,8 @@ cobalt-astrolobe/
     ├── config/
     │   └── game-config.js          # Shared constants, game states, theme colors, key bindings
     ├── core/
-    │   ├── game-state.js           # Core simulation state and timing (puzzle logic hook)
+    │   ├── astrolabe-system.js     # Two-ring rotation state, hit-testing, and visual feedback
+    │   ├── game-state.js           # Core simulation state and timing
     │   └── game-app.js             # Central game initialization and requestAnimationFrame loop
     ├── levels/
     │   ├── level-registry.js       # Static placeholder sector/level definitions

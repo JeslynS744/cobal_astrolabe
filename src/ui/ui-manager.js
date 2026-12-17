@@ -205,7 +205,14 @@
       this.elements.pauseButton.disabled = !canPause;
       this.elements.pauseButton.textContent = status === GAME_STATES.PAUSED ? 'Resume' : 'Pause';
 
-      this._syncGameplayHud(activeLevel, moveBudget, movesRemaining, dawnProgress, rings);
+      this._syncGameplayHud(
+        activeLevel,
+        moveBudget,
+        movesRemaining,
+        dawnProgress,
+        rings,
+        gameState.selectedRingIndex
+      );
 
       this.elements.settingParticles.checked = settings.particlesEnabled;
       this.elements.settingMotion.checked = settings.ambientMotion;
@@ -221,7 +228,14 @@
         `Logical: 1280x720 | Pointer: ${pointerText}${actionText}`;
     }
 
-    _syncGameplayHud(activeLevel, moveBudget, movesRemaining, dawnProgress, rings) {
+    _syncGameplayHud(
+      activeLevel,
+      moveBudget,
+      movesRemaining,
+      dawnProgress,
+      rings,
+      selectedRingIndex
+    ) {
       const safeBudget = Math.max(moveBudget || 0, 1);
       const movePercent = Math.max(0, Math.min(100, (movesRemaining / safeBudget) * 100));
       this.elements.movesValue.textContent = `${movesRemaining} / ${moveBudget}`;
@@ -236,12 +250,14 @@
         this.elements.objectiveText.textContent = activeLevel.objective;
       }
 
-      this._syncStarReference(rings);
+      this._syncStarReference(rings, selectedRingIndex);
     }
 
-    _syncStarReference(rings) {
+    _syncStarReference(rings, selectedRingIndex) {
       const list = Array.isArray(rings) ? rings : [];
-      const cacheKey = list.map((r) => `${r.id}:${r.targetBearing}`).join('|');
+      const cacheKey =
+        list.map((r) => `${r.id}:${r.currentAngle}:${r.targetBearing}`).join('|') +
+        `|sel:${selectedRingIndex}`;
       if (cacheKey === this._lastStarReferenceKey) {
         return;
       }
@@ -305,6 +321,9 @@
 
         const item = document.createElement('li');
         item.className = 'bearing-list__item';
+        if (index === selectedRingIndex) {
+          item.classList.add('is-active');
+        }
 
         const labelWrap = document.createElement('span');
         labelWrap.className = 'bearing-list__label';
@@ -320,7 +339,9 @@
 
         const angleText = document.createElement('span');
         angleText.className = 'bearing-list__angle';
-        angleText.textContent = `${String(ring.targetBearing).padStart(3, '0')}°`;
+        const curStr = String(ring.currentAngle).padStart(3, '0');
+        const tgtStr = String(ring.targetBearing).padStart(3, '0');
+        angleText.textContent = `${curStr}° / ${tgtStr}°`;
 
         item.append(labelWrap, angleText);
         targetsEl.appendChild(item);

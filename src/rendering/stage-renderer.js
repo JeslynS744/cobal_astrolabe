@@ -11,8 +11,8 @@
     constructor() {
       this.width = GAME_CONFIG.LOGICAL_WIDTH;
       this.height = GAME_CONFIG.LOGICAL_HEIGHT;
-      this.centerX = this.width * 0.5;
-      this.centerY = this.height * 0.51;
+      this.centerX = GAME_CONFIG.ASTROLABE.CENTER_X;
+      this.centerY = GAME_CONFIG.ASTROLABE.CENTER_Y;
       this.stars = this._createShaftStars(32);
       this.mineralClusters = this._createMineralClusters();
     }
@@ -227,24 +227,28 @@
         this._drawTargetMarker(ctx, ring.targetBearing, index === 0 ? 228 : 228, index);
       });
 
-      // 3. Two Altitude Rings initially (Outer & Inner)
-      const ringSpecs = [
-        { radius: 176, bandWidth: 24, accent: THEME.GOLD_WARM },
-        { radius: 120, bandWidth: 22, accent: THEME.COBALT_CYAN }
-      ];
+      // 3. Two Altitude Rings initially (Outer & Inner), driven purely by GameState
+      const ringSpecs = GAME_CONFIG.ASTROLABE.RING_SPECS;
 
       ringSpecs.forEach((spec, index) => {
         const ringData = rings[index] || {
-          currentAngle: index === 0 ? 35 : 250,
-          label: index === 0 ? 'Outer Ring' : 'Inner Ring'
+          visualAngle: index === 0 ? 30 : 255,
+          feedbackTimer: 0,
+          lastDirection: 0
         };
         const isSelected = gameState.selectedRingIndex === index;
+        const isHovered = gameState.hoveredRingIndex === index;
+        const accent = index === 0 ? THEME.GOLD_WARM : THEME.COBALT_CYAN;
+
         this._drawAltitudeRing(ctx, {
-          radius: spec.radius,
-          bandWidth: spec.bandWidth,
-          angleDeg: ringData.currentAngle,
+          radius: ringData.radius || spec.radius,
+          bandWidth: ringData.bandWidth || spec.bandWidth,
+          angleDeg: typeof ringData.visualAngle === 'number' ? ringData.visualAngle : ringData.currentAngle,
           isSelected,
-          accent: spec.accent,
+          isHovered,
+          feedbackTimer: ringData.feedbackTimer || 0,
+          lastDirection: ringData.lastDirection || 0,
+          accent,
           time
         });
       });
@@ -364,24 +368,35 @@
       ctx.restore();
     }
 
-    _drawAltitudeRing(ctx, { radius, bandWidth, angleDeg, isSelected, accent, time }) {
+    _drawAltitudeRing(
+      ctx,
+      { radius, bandWidth, angleDeg, isSelected, isHovered, feedbackTimer, lastDirection, accent, time }
+    ) {
       const angleRad = ((angleDeg - 90) * Math.PI) / 180;
 
       ctx.save();
 
-      // Subtle selection halo if this ring is the active selection
+      // Hover or selection halo
       if (isSelected) {
-        const glowAlpha = 0.25 + 0.1 * Math.sin(time * 2.2);
-        ctx.strokeStyle = `rgba(96, 165, 250, ${glowAlpha.toFixed(3)})`;
+        const glowAlpha = 0.25 + 0.1 * Math.sin(time * 2.2) + feedbackTimer * 0.22;
+        ctx.strokeStyle = `rgba(96, 165, 250, ${Math.min(0.65, glowAlpha).toFixed(3)})`;
         ctx.lineWidth = bandWidth + 10;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (isHovered) {
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.18)';
+        ctx.lineWidth = bandWidth + 8;
         ctx.beginPath();
         ctx.arc(0, 0, radius, 0, Math.PI * 2);
         ctx.stroke();
       }
 
       // Faint sighting hairline from center through the ring's current bearing
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = feedbackTimer > 0
+        ? `rgba(240, 201, 125, ${(0.25 + feedbackTimer * 0.45).toFixed(3)})`
+        : 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = feedbackTimer > 0 ? 1.5 : 1;
       ctx.setLineDash([4, 5]);
       ctx.beginPath();
       ctx.moveTo(0, 0);
@@ -403,8 +418,24 @@
       ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.stroke();
 
+      // Rotational motion sweep arc feedback
+      if (feedbackTimer > 0 && lastDirection !== 0) {
+        const sweepSpan = (28 * Math.PI) / 180;
+        const start = lastDirection > 0 ? -sweepSpan : 0;
+        const end = lastDirection > 0 ? 0 : sweepSpan;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${(feedbackTimer * 0.65).toFixed(3)})`;
+        ctx.lineWidth = bandWidth - 6;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, start, end);
+        ctx.stroke();
+      }
+
       // Outer and inner bevel strokes
-      ctx.strokeStyle = isSelected ? 'rgba(240, 201, 125, 0.72)' : 'rgba(203, 213, 225, 0.42)';
+      ctx.strokeStyle = isSelected
+        ? 'rgba(240, 201, 125, 0.78)'
+        : isHovered
+          ? 'rgba(148, 163, 184, 0.65)'
+          : 'rgba(203, 213, 225, 0.42)';
       ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.arc(0, 0, radius + bandWidth * 0.5, 0, Math.PI * 2);
@@ -416,26 +447,34 @@
       ctx.arc(0, 0, radius - bandWidth * 0.5, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Ring graduation notches (every 30 deg)
-      ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
-      ctx.lineWidth = 1.2;
-      for (let d = 0; d < 360; d += 30) {
+      // Ring graduation notches (every 15 deg matching step increments)
+      for (let d = 0; d < 360; d += 15) {
+        const isMajor = d % 30 === 0;
         const r = (d * Math.PI) / 180;
+        ctx.strokeStyle = isMajor
+          ? 'rgba(203, 213, 225, 0.48)'
+          : 'rgba(148, 163, 184, 0.24)';
+        ctx.lineWidth = isMajor ? 1.2 : 0.9;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(r) * (radius - 6), Math.sin(r) * (radius - 6));
-        ctx.lineTo(Math.cos(r) * (radius + 6), Math.sin(r) * (radius + 6));
+        ctx.moveTo(Math.cos(r) * (radius - (isMajor ? 6 : 4)), Math.sin(r) * (radius - (isMajor ? 6 : 4)));
+        ctx.lineTo(Math.cos(r) * (radius + (isMajor ? 6 : 4)), Math.sin(r) * (radius + (isMajor ? 6 : 4)));
         ctx.stroke();
       }
 
-      // Sightline Alidade Pointer at local +X (0 deg in rotated frame)
+      // Sightline Alignment Marker at local +X (0 deg in rotated frame)
+      if (feedbackTimer > 0) {
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 14 * feedbackTimer;
+      }
       ctx.fillStyle = accent;
       ctx.beginPath();
-      ctx.moveTo(radius + bandWidth * 0.5 + 8, 0);
-      ctx.lineTo(radius + 2, -6);
-      ctx.lineTo(radius - bandWidth * 0.5 - 4, 0);
-      ctx.lineTo(radius + 2, 6);
+      ctx.moveTo(radius + bandWidth * 0.5 + 9, 0);
+      ctx.lineTo(radius + 2, -6.5);
+      ctx.lineTo(radius - bandWidth * 0.5 - 5, 0);
+      ctx.lineTo(radius + 2, 6.5);
       ctx.closePath();
       ctx.fill();
+      ctx.shadowBlur = 0;
 
       ctx.strokeStyle = '#040814';
       ctx.lineWidth = 1;
