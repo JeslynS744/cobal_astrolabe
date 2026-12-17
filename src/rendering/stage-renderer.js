@@ -381,7 +381,8 @@
       const textWidth = ctx.measureText(label).width;
       const boxW = textWidth + 24;
       const boxH = 22;
-      const boxY = 266;
+      // Place cleanly in upper observatory arch above 0 deg star labels
+      const boxY = -330;
 
       ctx.fillStyle = 'rgba(7, 17, 38, 0.86)';
       ctx.strokeStyle = badgeColor;

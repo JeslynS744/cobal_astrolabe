@@ -124,14 +124,27 @@
       this.elements.settingsBackBtn.addEventListener('click', () => this.callbacks.onOpenMainMenu());
 
       this.elements.muteButton.addEventListener('click', () => {
+        this.elements.muteButton.blur();
         if (typeof this.callbacks.onToggleMute === 'function') {
           this.callbacks.onToggleMute();
         }
       });
-      this.elements.pauseButton.addEventListener('click', () => this.callbacks.onTogglePause());
-      this.elements.resetButton.addEventListener('click', () => this.callbacks.onReset());
-      this.elements.hudMenuButton.addEventListener('click', () => this.callbacks.onOpenMainMenu());
-      this.elements.triangulateBtn.addEventListener('click', () => this.callbacks.onTriangulate());
+      this.elements.pauseButton.addEventListener('click', () => {
+        this.elements.pauseButton.blur();
+        this.callbacks.onTogglePause();
+      });
+      this.elements.resetButton.addEventListener('click', () => {
+        this.elements.resetButton.blur();
+        this.callbacks.onReset();
+      });
+      this.elements.hudMenuButton.addEventListener('click', () => {
+        this.elements.hudMenuButton.blur();
+        this.callbacks.onOpenMainMenu();
+      });
+      this.elements.triangulateBtn.addEventListener('click', () => {
+        this.elements.triangulateBtn.blur();
+        this.callbacks.onTriangulate();
+      });
 
       this.elements.resumeBtn.addEventListener('click', () => this.callbacks.onTogglePause());
       this.elements.pauseResetBtn.addEventListener('click', () => this.callbacks.onReset());
@@ -150,6 +163,7 @@
       );
 
       this.elements.levelSelect.addEventListener('change', (event) => {
+        this.elements.levelSelect.blur();
         this.callbacks.onSelectLevel(event.target.value);
       });
 
