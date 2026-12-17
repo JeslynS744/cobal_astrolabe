@@ -25,9 +25,9 @@ function runRotationTests() {
 
   // 1. Initializes two altitude rings with independent current and target positions
   assert.equal(state.rings.length, 2, 'Should initialize two altitude rings');
-  assert.equal(state.rings[0].currentAngle, 60);
+  assert.equal(state.rings[0].currentAngle, 90);
   assert.equal(state.rings[0].targetBearing, 135);
-  assert.equal(state.rings[1].currentAngle, 330);
+  assert.equal(state.rings[1].currentAngle, 345);
   assert.equal(state.rings[1].targetBearing, 45);
   assert.equal(state.selectedRingIndex, 0);
 
@@ -35,7 +35,7 @@ function runRotationTests() {
   const innerBefore = state.rings[1].currentAngle;
   const outerResult = state.rotateRing(1, 0);
   assert.equal(outerResult.rotated, true);
-  assert.equal(state.rings[0].currentAngle, 75);
+  assert.equal(state.rings[0].currentAngle, 105);
   assert.equal(state.rings[1].currentAngle, innerBefore, 'Inner ring must remain unchanged');
   assert.equal(state.rings[0].feedbackTimer, 1, 'Rotating ring should trigger feedback timer');
   assert.equal(state.rings[1].feedbackTimer, 0, 'Unrotated ring should not trigger feedback');
@@ -45,7 +45,7 @@ function runRotationTests() {
   assert.equal(state.selectedRingIndex, 1);
   const outerBefore = state.rings[0].currentAngle;
   state.rotateRing(-1);
-  assert.equal(state.rings[1].currentAngle, 315);
+  assert.equal(state.rings[1].currentAngle, 330);
   assert.equal(state.rings[0].currentAngle, outerBefore, 'Outer ring must remain unchanged');
 
   // 4. Angle normalization across 0 / 360 boundary

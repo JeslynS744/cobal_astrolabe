@@ -51,8 +51,8 @@ function runTriangulationTests() {
 
   // Aligning ONLY ring 0 (partial alignment) must still fail triangulation
   state.loadLevel(LEVEL_REGISTRY[0]);
-  for (let i = 0; i < 5; i += 1) {
-    state.rotateRing(1, 0); // 60 -> 135 (exact match for outer ring)
+  for (let i = 0; i < 3; i += 1) {
+    state.rotateRing(1, 0); // 90 -> 135 (exact match for outer ring)
   }
   assert.equal(state.rings[0].isAligned, true);
   assert.equal(state.rings[1].isAligned, false);
@@ -125,7 +125,7 @@ function runMoveBudgetTests() {
 
   assert.equal(state.movesRemaining, 3);
 
-  // 3 off-target rotations on outer ring (60 -> 45 -> 30 -> 15)
+  // 3 off-target rotations on outer ring (90 -> 75 -> 60 -> 45)
   state.rotateRing(-1, 0);
   assert.equal(state.movesRemaining, 2);
   state.rotateRing(-1, 0);
@@ -134,27 +134,27 @@ function runMoveBudgetTests() {
   assert.equal(state.movesRemaining, 0);
   assert.equal(state.budget.isExhausted, true);
 
-  // 4th rotation must be rejected and angle must remain unchanged at 15
+  // 4th rotation must be rejected and angle must remain unchanged at 45
   const blockedMove = state.rotateRing(-1, 0);
   assert.equal(blockedMove.rotated, false);
   assert.equal(blockedMove.reason, 'BUDGET_EXHAUSTED');
-  assert.equal(state.rings[0].currentAngle, 15, 'Ring must not rotate when budget is exhausted');
+  assert.equal(state.rings[0].currentAngle, 45, 'Ring must not rotate when budget is exhausted');
 
-  // 7. Solving Sector 01 from initial state earns exact-match refunds and keeps budget positive
+  // 7. Solving Level 1 from initial state earns exact-match refunds and keeps budget positive
   const solveState = new GameState();
-  solveState.loadLevel(LEVEL_REGISTRY[0]); // budget: 12, outer: 60->135 (5 steps), inner: 330->45 (5 steps)
+  solveState.loadLevel(LEVEL_REGISTRY[0]); // budget: 12, outer: 90->135 (3 steps), inner: 345->45 (4 steps)
   solveState.setStatus(GAME_STATES.PLAYING);
 
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 3; i += 1) {
     solveState.rotateRing(1, 0);
   }
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 4; i += 1) {
     solveState.rotateRing(1, 1);
   }
-  // 10 rotations consumed 10, refunded 2 (one per ring match) -> 12 - 10 + 2 = 4 remaining
-  assert.equal(solveState.budget.movesUsed, 10);
+  // 7 rotations consumed 7, refunded 2 (one per ring match) -> 12 - 7 + 2 = 7 remaining
+  assert.equal(solveState.budget.movesUsed, 7);
   assert.equal(solveState.budget.refundsEarned, 2);
-  assert.equal(solveState.movesRemaining, 4);
+  assert.equal(solveState.movesRemaining, 7);
 
   const solved = solveState.confirmTriangulation();
   assert.equal(solved.valid, true);

@@ -55,10 +55,10 @@ function runVictoryAndFailureTests() {
   winState.loadLevel(manager.selectLevelById('level-01'));
   winState.setStatus(GAME_STATES.PLAYING);
 
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 3; i += 1) {
     winState.rotateRing(1, 0);
   }
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 4; i += 1) {
     winState.rotateRing(1, 1);
   }
 
