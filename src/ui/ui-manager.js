@@ -5,7 +5,8 @@
 
   /**
    * Controls DOM screens (Main Menu, Level Selection, Play Manual, Settings,
-   * Pause Overlay) and the active gameplay HUD.
+   * Pause Overlay) and the active gameplay HUD (Move Budget, Objective,
+   * Star-Bearing Reference, Dawn Progress).
    */
   class UiManager {
     /**
@@ -22,6 +23,7 @@
      */
     constructor(callbacks) {
       this.callbacks = callbacks;
+      this._lastStarReferenceKey = '';
       this.elements = {
         appShell: document.getElementById('app-shell'),
         levelLabel: document.getElementById('ui-level-label'),
@@ -32,6 +34,15 @@
         resetButton: document.getElementById('ui-reset-btn'),
         hudMenuButton: document.getElementById('ui-hud-menu-btn'),
         telemetryLabel: document.getElementById('ui-telemetry-label'),
+
+        gameplayHud: document.getElementById('ui-gameplay-hud'),
+        movesValue: document.getElementById('ui-moves-value'),
+        movesBar: document.getElementById('ui-moves-bar'),
+        objectiveText: document.getElementById('ui-objective-text'),
+        starChartSvg: document.getElementById('ui-star-chart-svg'),
+        starTargets: document.getElementById('ui-star-targets'),
+        dawnValue: document.getElementById('ui-dawn-value'),
+        dawnBar: document.getElementById('ui-dawn-bar'),
 
         mainMenuScreen: document.getElementById('ui-main-menu'),
         levelSelectScreen: document.getElementById('ui-level-select-screen'),
@@ -132,13 +143,14 @@
         titleSpan.className = 'sector-card__title';
         titleSpan.textContent = level.title;
 
+        const ringCount = Array.isArray(level.rings) ? level.rings.length : 2;
         const metaSpan = document.createElement('span');
         metaSpan.className = 'sector-card__meta';
-        metaSpan.textContent = `Grid Slot: ${level.gridColumns}x${level.gridRows}`;
+        metaSpan.textContent = `${ringCount} Altitude Rings • ${level.moveBudget} Moves`;
 
         const statusSpan = document.createElement('span');
         statusSpan.className = 'sector-card__status';
-        statusSpan.textContent = 'OPEN STAGE SCAFFOLD ->';
+        statusSpan.textContent = 'ENTER SECTOR ->';
 
         card.append(codeSpan, titleSpan, metaSpan, statusSpan);
         card.addEventListener('click', () => {
@@ -149,15 +161,27 @@
     }
 
     /**
-     * Synchronizes DOM screens, HUD metrics, and settings controls with GameState.
+     * Synchronizes DOM screens, gameplay HUD cards, and settings controls with GameState.
      * @param {import('../core/game-state').GameState} gameState
      */
     sync(gameState) {
-      const { activeLevel, status, elapsedSeconds, pointer, lastAction, settings } = gameState;
+      const {
+        activeLevel,
+        status,
+        elapsedSeconds,
+        pointer,
+        lastAction,
+        settings,
+        moveBudget,
+        movesRemaining,
+        dawnProgress,
+        rings
+      } = gameState;
       const isMenu = gameState.isMenuScreen();
 
       this.elements.appShell.classList.toggle('is-menu-mode', isMenu);
 
+      this._toggleScreen(this.elements.gameplayHud, !isMenu);
       this._toggleScreen(this.elements.mainMenuScreen, status === GAME_STATES.MAIN_MENU);
       this._toggleScreen(this.elements.levelSelectScreen, status === GAME_STATES.LEVEL_SELECT);
       this._toggleScreen(this.elements.manualScreen, status === GAME_STATES.PLAY_MANUAL);
@@ -181,6 +205,8 @@
       this.elements.pauseButton.disabled = !canPause;
       this.elements.pauseButton.textContent = status === GAME_STATES.PAUSED ? 'Resume' : 'Pause';
 
+      this._syncGameplayHud(activeLevel, moveBudget, movesRemaining, dawnProgress, rings);
+
       this.elements.settingParticles.checked = settings.particlesEnabled;
       this.elements.settingMotion.checked = settings.ambientMotion;
       this.elements.settingTelemetry.checked = settings.showTelemetry;
@@ -193,6 +219,112 @@
       const actionText = lastAction ? ` | Last Input: ${lastAction}` : '';
       this.elements.telemetryLabel.textContent =
         `Logical: 1280x720 | Pointer: ${pointerText}${actionText}`;
+    }
+
+    _syncGameplayHud(activeLevel, moveBudget, movesRemaining, dawnProgress, rings) {
+      const safeBudget = Math.max(moveBudget || 0, 1);
+      const movePercent = Math.max(0, Math.min(100, (movesRemaining / safeBudget) * 100));
+      this.elements.movesValue.textContent = `${movesRemaining} / ${moveBudget}`;
+      this.elements.movesBar.style.width = `${movePercent}%`;
+
+      const dawnPercent = Math.max(0, Math.min(100, Math.round(dawnProgress * 100)));
+      const dawnPhase = dawnPercent < 35 ? 'Pre-Dawn' : dawnPercent < 75 ? 'Twilight' : 'Daybreak';
+      this.elements.dawnValue.textContent = `${dawnPercent}% • ${dawnPhase}`;
+      this.elements.dawnBar.style.width = `${dawnPercent}%`;
+
+      if (activeLevel && activeLevel.objective) {
+        this.elements.objectiveText.textContent = activeLevel.objective;
+      }
+
+      this._syncStarReference(rings);
+    }
+
+    _syncStarReference(rings) {
+      const list = Array.isArray(rings) ? rings : [];
+      const cacheKey = list.map((r) => `${r.id}:${r.targetBearing}`).join('|');
+      if (cacheKey === this._lastStarReferenceKey) {
+        return;
+      }
+      this._lastStarReferenceKey = cacheKey;
+
+      const svg = this.elements.starChartSvg;
+      const targetsEl = this.elements.starTargets;
+      svg.innerHTML = '';
+      targetsEl.innerHTML = '';
+
+      const svgNs = 'http://www.w3.org/2000/svg';
+
+      // Background reference rings inside SVG
+      [56, 42, 26].forEach((radius, idx) => {
+        const circle = document.createElementNS(svgNs, 'circle');
+        circle.setAttribute('cx', '70');
+        circle.setAttribute('cy', '70');
+        circle.setAttribute('r', String(radius));
+        circle.setAttribute('fill', idx === 0 ? 'rgba(4, 8, 20, 0.7)' : 'none');
+        circle.setAttribute(
+          'stroke',
+          idx === 0 ? 'rgba(148, 163, 184, 0.32)' : 'rgba(96, 165, 250, 0.25)'
+        );
+        circle.setAttribute('stroke-width', idx === 0 ? '1.4' : '1');
+        if (idx === 2) {
+          circle.setAttribute('stroke-dasharray', '3 3');
+        }
+        svg.appendChild(circle);
+      });
+
+      // Crosshairs
+      const cross = document.createElementNS(svgNs, 'path');
+      cross.setAttribute('d', 'M70 10 V130 M10 70 H130');
+      cross.setAttribute('stroke', 'rgba(148, 163, 184, 0.18)');
+      cross.setAttribute('stroke-width', '1');
+      svg.appendChild(cross);
+
+      list.forEach((ring, index) => {
+        const rad = ((ring.targetBearing - 90) * Math.PI) / 180;
+        const r = index === 0 ? 48 : 30;
+        const sx = 70 + Math.cos(rad) * r;
+        const sy = 70 + Math.sin(rad) * r;
+        const color = index === 0 ? '#f0c97d' : '#38bdf8';
+
+        const ray = document.createElementNS(svgNs, 'line');
+        ray.setAttribute('x1', '70');
+        ray.setAttribute('y1', '70');
+        ray.setAttribute('x2', sx.toFixed(1));
+        ray.setAttribute('y2', sy.toFixed(1));
+        ray.setAttribute('stroke', color);
+        ray.setAttribute('stroke-width', '1.4');
+        ray.setAttribute('stroke-dasharray', '3 2');
+        svg.appendChild(ray);
+
+        const star = document.createElementNS(svgNs, 'circle');
+        star.setAttribute('cx', sx.toFixed(1));
+        star.setAttribute('cy', sy.toFixed(1));
+        star.setAttribute('r', '4.2');
+        star.setAttribute('fill', color);
+        svg.appendChild(star);
+
+        const item = document.createElement('li');
+        item.className = 'bearing-list__item';
+
+        const labelWrap = document.createElement('span');
+        labelWrap.className = 'bearing-list__label';
+
+        const dot = document.createElement('span');
+        dot.className = `bearing-list__dot ${
+          index === 0 ? 'bearing-list__dot--outer' : 'bearing-list__dot--inner'
+        }`;
+
+        const labelText = document.createElement('span');
+        labelText.textContent = ring.label;
+        labelWrap.append(dot, labelText);
+
+        const angleText = document.createElement('span');
+        angleText.className = 'bearing-list__angle';
+        angleText.textContent = `${String(ring.targetBearing).padStart(3, '0')}°`;
+
+        item.append(labelWrap, angleText);
+        targetsEl.appendChild(item);
+      });
     }
 
     _toggleScreen(element, isVisible) {

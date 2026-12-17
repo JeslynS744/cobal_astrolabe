@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>G1108: Cobalt Astrolabe</title>
+  <title>Cobalt Astrolabe</title>
   <link rel="stylesheet" href="styles/main.css">
 
   <!-- Core configuration & shared namespace -->
@@ -19,6 +19,7 @@
   <!-- Controls, Rendering, and UI -->
   <script defer src="src/controls/input-controller.js"></script>
   <script defer src="src/rendering/menu-backdrop.js"></script>
+  <script defer src="src/rendering/stage-renderer.js"></script>
   <script defer src="src/rendering/canvas-renderer.js"></script>
   <script defer src="src/ui/ui-manager.js"></script>
 
@@ -31,7 +32,7 @@
     <!-- Top HUD Bar (shown during active stage / pause) -->
     <header class="hud-bar" id="ui-hud-bar" aria-label="Game Status">
       <div class="hud-bar__brand">
-        <span class="hud-bar__code">G1108</span>
+        <span class="hud-bar__emblem" aria-hidden="true">&#9670;</span>
         <h1 class="hud-bar__title">Cobalt Astrolabe</h1>
       </div>
 
@@ -64,6 +65,71 @@
       <div class="canvas-frame" id="canvas-frame">
         <canvas id="game-canvas" aria-label="Cobalt Astrolabe Stage Canvas"></canvas>
 
+        <!-- Gameplay HUD Overlay (Move Budget, Objective, Star-Bearing Reference, Dawn) -->
+        <section
+          class="gameplay-hud is-hidden"
+          id="ui-gameplay-hud"
+          aria-label="Astrolabe Telemetry and Objective"
+        >
+          <aside class="hud-rail hud-rail--left">
+            <div class="stage-card" id="ui-move-budget-card">
+              <div class="stage-card__header">
+                <span class="stage-card__eyebrow">MOVE BUDGET</span>
+                <span class="stage-card__badge" id="ui-moves-value">12 / 12</span>
+              </div>
+              <div class="meter-track" aria-hidden="true">
+                <div class="meter-fill meter-fill--cobalt" id="ui-moves-bar" style="width: 100%"></div>
+              </div>
+              <p class="stage-card__note">Exact bearing match refunds 1 step.</p>
+            </div>
+
+            <div class="stage-card" id="ui-objective-card">
+              <div class="stage-card__header">
+                <span class="stage-card__eyebrow">OBJECTIVE</span>
+                <span class="stage-card__tag">2 RINGS</span>
+              </div>
+              <p class="stage-card__body" id="ui-objective-text">
+                Align the two cobalt-alloy altitude rings to match the target star bearings before dawn.
+              </p>
+              <div class="stage-card__hints">
+                <span><kbd>W</kbd>/<kbd>S</kbd> Select Ring</span>
+                <span><kbd>A</kbd>/<kbd>D</kbd> Rotate</span>
+              </div>
+            </div>
+          </aside>
+
+          <aside class="hud-rail hud-rail--right">
+            <div class="stage-card" id="ui-star-reference-card">
+              <div class="stage-card__header">
+                <span class="stage-card__eyebrow">STAR-BEARING REFERENCE</span>
+                <span class="stage-card__tag">TARGET</span>
+              </div>
+              <div class="star-chart">
+                <svg
+                  class="star-chart__svg"
+                  id="ui-star-chart-svg"
+                  viewBox="0 0 140 140"
+                  aria-label="Target Star Bearings"
+                ></svg>
+              </div>
+              <ul class="bearing-list" id="ui-star-targets"></ul>
+            </div>
+
+            <div class="stage-card" id="ui-dawn-card">
+              <div class="stage-card__header">
+                <span class="stage-card__eyebrow">DAWN PROGRESS</span>
+                <span class="stage-card__badge stage-card__badge--gold" id="ui-dawn-value">
+                  0% &bull; Pre-Dawn
+                </span>
+              </div>
+              <div class="meter-track" aria-hidden="true">
+                <div class="meter-fill meter-fill--dawn" id="ui-dawn-bar" style="width: 0%"></div>
+              </div>
+              <p class="stage-card__note">Triangulate all bearings before daybreak.</p>
+            </div>
+          </aside>
+        </section>
+
         <!-- Screen 1: Main Menu -->
         <section class="screen-layer screen-layer--menu" id="ui-main-menu" aria-label="Main Menu">
           <div class="menu-hero">
@@ -73,7 +139,7 @@
               <span class="menu-emblem__line"></span>
             </div>
 
-            <p class="menu-hero__eyebrow">G1108 // SUBTERRANEAN OBSERVATORY</p>
+            <p class="menu-hero__eyebrow">SUBTERRANEAN OBSERVATORY</p>
             <h2 class="menu-hero__title">COBALT ASTROLABE</h2>
             <p class="menu-hero__tagline">
               Chart the sunken star-shafts beneath the ancient cobalt veins.

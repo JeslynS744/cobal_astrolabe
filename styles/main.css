@@ -1,5 +1,5 @@
 /* ==========================================================================
-   G1108: Cobalt Astrolabe — Desktop-Responsive Stylesheet
+   Cobalt Astrolabe — Desktop-Responsive Stylesheet
    Palette: Deep Navy, Cobalt Blue, Muted Silver, Warm Gold
    ========================================================================== */
 
@@ -106,20 +106,14 @@ kbd {
 
 .hud-bar__brand {
   display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
+  align-items: center;
+  gap: 0.55rem;
 }
 
-.hud-bar__code {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--gold-warm);
-  padding: 0.18rem 0.5rem;
-  border: 1px solid rgba(212, 166, 86, 0.45);
-  border-radius: 4px;
-  background-color: rgba(212, 166, 86, 0.09);
+.hud-bar__emblem {
+  color: var(--gold-bright);
+  font-size: 0.92rem;
+  text-shadow: 0 0 10px rgba(240, 201, 125, 0.55);
 }
 
 .hud-bar__title {
@@ -921,6 +915,188 @@ kbd {
 
 .pause-actions .menu-btn {
   justify-content: center;
+}
+
+/* --------------------------------------------------------------------------
+   Gameplay Stage HUD Overlay (Move Budget, Objective, Star Reference, Dawn)
+   -------------------------------------------------------------------------- */
+.gameplay-hud {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: clamp(0.75rem, 1.8vw, 1.25rem);
+  pointer-events: none;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.gameplay-hud.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.hud-rail {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.6rem, 1.3vh, 0.9rem);
+  width: clamp(195px, 21%, 258px);
+}
+
+.stage-card {
+  padding: clamp(0.65rem, 1.2vw, 0.9rem) clamp(0.75rem, 1.4vw, 1rem);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(8, 18, 40, 0.84) 0%, rgba(4, 9, 22, 0.9) 100%);
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(203, 213, 225, 0.08);
+  backdrop-filter: blur(4px);
+}
+
+.stage-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.stage-card__eyebrow {
+  font-family: var(--font-mono);
+  font-size: clamp(0.62rem, 0.8vw, 0.72rem);
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  color: var(--gold-warm);
+}
+
+.stage-card__badge {
+  font-family: var(--font-mono);
+  font-size: clamp(0.72rem, 0.95vw, 0.84rem);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stage-card__badge--gold {
+  color: var(--gold-bright);
+}
+
+.stage-card__tag {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  color: var(--cobalt-cyan);
+  padding: 0.1rem 0.38rem;
+  border-radius: 4px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background-color: rgba(56, 189, 248, 0.08);
+}
+
+.stage-card__body {
+  margin: 0 0 0.55rem;
+  font-size: clamp(0.74rem, 0.95vw, 0.82rem);
+  line-height: 1.42;
+  color: var(--silver-light);
+}
+
+.stage-card__note {
+  margin: 0.42rem 0 0;
+  font-size: clamp(0.66rem, 0.82vw, 0.74rem);
+  line-height: 1.35;
+  color: var(--silver-muted);
+}
+
+.stage-card__hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 0.72rem;
+  color: var(--silver-muted);
+}
+
+.meter-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background-color: rgba(15, 29, 60, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.meter-fill--cobalt {
+  background: linear-gradient(90deg, #1d4ed8 0%, #38bdf8 100%);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+}
+
+.meter-fill--dawn {
+  background: linear-gradient(90deg, #2563eb 0%, #d4a656 65%, #f59e0b 100%);
+}
+
+/* Star-Bearing Reference Area */
+.star-chart {
+  display: flex;
+  justify-content: center;
+  padding: 0.25rem 0 0.45rem;
+}
+
+.star-chart__svg {
+  width: clamp(92px, 8.5vw, 124px);
+  height: auto;
+  display: block;
+}
+
+.bearing-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.42rem 0 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.bearing-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(0.7rem, 0.85vw, 0.78rem);
+  color: var(--silver-light);
+}
+
+.bearing-list__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.bearing-list__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.bearing-list__dot--outer {
+  background-color: var(--gold-bright);
+  box-shadow: 0 0 6px rgba(240, 201, 125, 0.7);
+}
+
+.bearing-list__dot--inner {
+  background-color: var(--cobalt-cyan);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.7);
+}
+
+.bearing-list__angle {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 /* --------------------------------------------------------------------------

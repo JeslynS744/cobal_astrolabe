@@ -1,6 +1,6 @@
-# G1108: Cobalt Astrolabe
+# Cobalt Astrolabe
 
-Modular HTML5 Canvas + Vanilla JavaScript architecture scaffold for the 2D puzzle game **G1108: Cobalt Astrolabe**.
+Modular HTML5 Canvas + Vanilla JavaScript architecture for the 2D puzzle game **Cobalt Astrolabe**.
 
 ## Project Structure
 
@@ -22,6 +22,7 @@ cobalt-astrolobe/
     │   └── input-controller.js     # Keyboard & logical-coordinate pointer input normalizer
     ├── rendering/
     │   ├── menu-backdrop.js        # Animated cobalt mine, stars, particles & astrolabe rings
+    │   ├── stage-renderer.js       # Underground cobalt mine stage & two-ring astrolabe
     │   └── canvas-renderer.js      # High-DPI responsive HTML5 Canvas renderer
     ├── ui/
     │   └── ui-manager.js           # DOM HUD, sector selector, and overlay manager
