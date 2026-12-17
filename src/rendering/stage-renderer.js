@@ -16,6 +16,8 @@
       this.stars = this._createShaftStars(32);
       this.mineralClusters = this._createMineralClusters();
       this.dustMotes = this._createDustMotes(18);
+      this._materCache = null;
+      this._materCacheSize = 540;
     }
 
     /**
@@ -399,49 +401,68 @@
       ctx.restore();
     }
 
-    _drawMaterChassis(ctx, THEME, gameState) {
+    _ensureMaterCache(THEME) {
+      if (this._materCache || typeof document === 'undefined') {
+        return this._materCache;
+      }
+
+      const scale = 2;
+      const size = this._materCacheSize;
+      const half = size * 0.5;
+      const canvas = document.createElement('canvas');
+      canvas.width = size * scale;
+      canvas.height = size * scale;
+      const mctx = canvas.getContext('2d');
+      if (!mctx) {
+        return null;
+      }
+
+      mctx.scale(scale, scale);
+      mctx.translate(half, half);
+
       const outerRadius = 232;
       const innerRadius = 208;
-      const budget = gameState && gameState.budget;
-      const budgetAlert = budget && budget.isExhausted && budget.feedbackTimer > 0;
 
       // Drop shadow beneath astrolabe frame
-      ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
-      ctx.shadowBlur = 28;
-      ctx.strokeStyle = '#0c1c3d';
-      ctx.lineWidth = outerRadius - innerRadius;
-      ctx.beginPath();
-      ctx.arc(0, 0, (outerRadius + innerRadius) * 0.5, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      mctx.save();
+      mctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+      mctx.shadowBlur = 28;
+      mctx.strokeStyle = '#0c1c3d';
+      mctx.lineWidth = outerRadius - innerRadius;
+      mctx.beginPath();
+      mctx.arc(0, 0, (outerRadius + innerRadius) * 0.5, 0, Math.PI * 2);
+      mctx.stroke();
+      mctx.restore();
 
       // Metallic cobalt-steel bezel gradient
-      const bezel = ctx.createLinearGradient(-outerRadius, -outerRadius, outerRadius, outerRadius);
+      const bezel = mctx.createLinearGradient(
+        -outerRadius,
+        -outerRadius,
+        outerRadius,
+        outerRadius
+      );
       bezel.addColorStop(0, '#3b527d');
       bezel.addColorStop(0.5, '#192b4f');
       bezel.addColorStop(1, '#2b4069');
 
-      ctx.strokeStyle = bezel;
-      ctx.lineWidth = outerRadius - innerRadius;
-      ctx.beginPath();
-      ctx.arc(0, 0, (outerRadius + innerRadius) * 0.5, 0, Math.PI * 2);
-      ctx.stroke();
+      mctx.strokeStyle = bezel;
+      mctx.lineWidth = outerRadius - innerRadius;
+      mctx.beginPath();
+      mctx.arc(0, 0, (outerRadius + innerRadius) * 0.5, 0, Math.PI * 2);
+      mctx.stroke();
 
       // Crisp inner & outer metallic rims
-      ctx.strokeStyle = budgetAlert
-        ? `rgba(248, 113, 113, ${(0.45 + budget.feedbackTimer * 0.5).toFixed(3)})`
-        : 'rgba(203, 213, 225, 0.35)';
-      ctx.lineWidth = budgetAlert ? 2.2 : 1.4;
-      ctx.beginPath();
-      ctx.arc(0, 0, outerRadius, 0, Math.PI * 2);
-      ctx.stroke();
+      mctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+      mctx.lineWidth = 1.4;
+      mctx.beginPath();
+      mctx.arc(0, 0, outerRadius, 0, Math.PI * 2);
+      mctx.stroke();
 
-      ctx.strokeStyle = 'rgba(212, 166, 86, 0.45)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(0, 0, innerRadius, 0, Math.PI * 2);
-      ctx.stroke();
+      mctx.strokeStyle = 'rgba(212, 166, 86, 0.45)';
+      mctx.lineWidth = 1.2;
+      mctx.beginPath();
+      mctx.arc(0, 0, innerRadius, 0, Math.PI * 2);
+      mctx.stroke();
 
       // Degree graduations around the mater ring
       for (let deg = 0; deg < 360; deg += 5) {
@@ -451,14 +472,14 @@
         const rInner = isMajor ? innerRadius + 2 : isMid ? innerRadius + 6 : innerRadius + 11;
         const rOuter = outerRadius - 3;
 
-        ctx.strokeStyle = isMajor
+        mctx.strokeStyle = isMajor
           ? 'rgba(240, 201, 125, 0.75)'
           : 'rgba(148, 163, 184, 0.35)';
-        ctx.lineWidth = isMajor ? 1.5 : 1;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(rad) * rInner, Math.sin(rad) * rInner);
-        ctx.lineTo(Math.cos(rad) * rOuter, Math.sin(rad) * rOuter);
-        ctx.stroke();
+        mctx.lineWidth = isMajor ? 1.5 : 1;
+        mctx.beginPath();
+        mctx.moveTo(Math.cos(rad) * rInner, Math.sin(rad) * rInner);
+        mctx.lineTo(Math.cos(rad) * rOuter, Math.sin(rad) * rOuter);
+        mctx.stroke();
       }
 
       // Cardinal degree markings & gold anchor pins
@@ -468,25 +489,47 @@
         { deg: 180, label: '180°' },
         { deg: 270, label: '270°' }
       ];
-      ctx.font = '600 11px "Cascadia Code", "Consolas", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+      mctx.font = '600 11px "Cascadia Code", "Consolas", monospace';
+      mctx.textAlign = 'center';
+      mctx.textBaseline = 'middle';
 
       cardinals.forEach(({ deg, label }) => {
         const rad = ((deg - 90) * Math.PI) / 180;
         const px = Math.cos(rad) * (outerRadius + 18);
         const py = Math.sin(rad) * (outerRadius + 18);
-        ctx.fillStyle = THEME.SILVER_MUTED;
-        ctx.fillText(label, px, py);
+        mctx.fillStyle = THEME.SILVER_MUTED;
+        mctx.fillText(label, px, py);
 
-        // Brass mounting rivet on chassis
         const rx = Math.cos(rad) * (outerRadius - 2);
         const ry = Math.sin(rad) * (outerRadius - 2);
-        ctx.fillStyle = THEME.GOLD_WARM;
-        ctx.beginPath();
-        ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
-        ctx.fill();
+        mctx.fillStyle = THEME.GOLD_WARM;
+        mctx.beginPath();
+        mctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
+        mctx.fill();
       });
+
+      this._materCache = canvas;
+      return canvas;
+    }
+
+    _drawMaterChassis(ctx, THEME, gameState) {
+      const outerRadius = 232;
+      const budget = gameState && gameState.budget;
+      const budgetAlert = budget && budget.isExhausted && budget.feedbackTimer > 0;
+      const cache = this._ensureMaterCache(THEME);
+
+      if (cache) {
+        const half = this._materCacheSize * 0.5;
+        ctx.drawImage(cache, -half, -half, this._materCacheSize, this._materCacheSize);
+      }
+
+      if (budgetAlert) {
+        ctx.strokeStyle = `rgba(248, 113, 113, ${(0.45 + budget.feedbackTimer * 0.5).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, outerRadius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     _drawTriangulationOverlay(ctx, gameState, time) {

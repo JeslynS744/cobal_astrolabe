@@ -390,14 +390,16 @@
       this._toggleScreen(this.elements.victoryOverlay, status === GAME_STATES.VICTORY);
       this._toggleScreen(this.elements.gameOverOverlay, status === GAME_STATES.GAME_OVER);
 
-      this.elements.levelLabel.textContent = activeLevel
-        ? `${activeLevel.code}: ${activeLevel.title}`
-        : '--';
-      this.elements.stateLabel.textContent = status;
-      this.elements.timerLabel.textContent = this._formatTime(elapsedSeconds);
-      this.elements.pauseTitle.textContent = activeLevel
-        ? `Level ${activeLevel.code}: ${activeLevel.title}`
-        : 'Level Paused';
+      this._setText(
+        this.elements.levelLabel,
+        activeLevel ? `${activeLevel.code}: ${activeLevel.title}` : '--'
+      );
+      this._setText(this.elements.stateLabel, status);
+      this._setText(this.elements.timerLabel, this._formatTime(elapsedSeconds));
+      this._setText(
+        this.elements.pauseTitle,
+        activeLevel ? `Level ${activeLevel.code}: ${activeLevel.title}` : 'Level Paused'
+      );
 
       if (status === GAME_STATES.VICTORY && budget && activeLevel) {
         this.elements.victorySummary.textContent =
@@ -467,8 +469,10 @@
       const pointerText =
         pointer.isInside && pointer.x !== null ? `${pointer.x}, ${pointer.y}` : '--';
       const actionText = lastAction ? ` | Last Input: ${lastAction}` : '';
-      this.elements.telemetryLabel.textContent =
-        `Logical: 1280x720 | Pointer: ${pointerText}${actionText}`;
+      this._setText(
+        this.elements.telemetryLabel,
+        `Logical: 1280x720 | Pointer: ${pointerText}${actionText}`
+      );
     }
 
     _syncGameplayHud(
@@ -487,8 +491,8 @@
       const safeBudget = Math.max(total, 1);
       const movePercent = Math.max(0, Math.min(100, (remaining / safeBudget) * 100));
 
-      this.elements.movesValue.textContent = `${remaining} / ${total}`;
-      this.elements.movesBar.style.width = `${movePercent}%`;
+      this._setText(this.elements.movesValue, `${remaining} / ${total}`);
+      this._setWidth(this.elements.movesBar, `${movePercent}%`);
       this.elements.movesBar.classList.toggle(
         'meter-fill--exhausted',
         Boolean(budget && budget.isExhausted)
@@ -504,40 +508,40 @@
       this.elements.movesNote.classList.toggle('is-warning', isExhausted);
 
       if (isExhausted) {
-        this.elements.movesNote.textContent = 'Move budget exhausted!';
+        this._setText(this.elements.movesNote, 'Move budget exhausted!');
       } else if (showRefund) {
-        this.elements.movesNote.textContent = '+1 step refunded for exact bearing match!';
+        this._setText(this.elements.movesNote, '+1 step refunded for exact bearing match!');
       } else {
-        this.elements.movesNote.textContent = 'Exact bearing match refunds 1 step.';
+        this._setText(this.elements.movesNote, 'Exact bearing match refunds 1 step.');
       }
 
       const dawnPercent = Math.max(0, Math.min(100, Math.round(dawnProgress * 100)));
       const dawnPhase = dawnPercent < 35 ? 'Pre-Dawn' : dawnPercent < 75 ? 'Twilight' : 'Daybreak';
-      this.elements.dawnValue.textContent = `${dawnPercent}% • ${dawnPhase}`;
-      this.elements.dawnBar.style.width = `${dawnPercent}%`;
+      this._setText(this.elements.dawnValue, `${dawnPercent}% • ${dawnPhase}`);
+      this._setWidth(this.elements.dawnBar, `${dawnPercent}%`);
       this.elements.dawnCard.classList.toggle('is-exhausted', dawnPercent >= 80);
 
       if (activeLevel) {
         if (activeLevel.onboardingHints && alignment) {
           if (alignment.allAligned) {
-            this.elements.objectiveText.textContent = activeLevel.onboardingHints.step3;
+            this._setText(this.elements.objectiveText, activeLevel.onboardingHints.step3);
           } else if (alignment.alignedCount > 0) {
-            this.elements.objectiveText.textContent = activeLevel.onboardingHints.step2;
+            this._setText(this.elements.objectiveText, activeLevel.onboardingHints.step2);
           } else {
-            this.elements.objectiveText.textContent = activeLevel.onboardingHints.step1;
+            this._setText(this.elements.objectiveText, activeLevel.onboardingHints.step1);
           }
         } else if (activeLevel.objective) {
-          this.elements.objectiveText.textContent = activeLevel.objective;
+          this._setText(this.elements.objectiveText, activeLevel.objective);
         }
 
         if (tremor && tremor.enabled) {
-          this.elements.shaftStatus.textContent = tremor.message;
+          this._setText(this.elements.shaftStatus, tremor.message);
           const isWarning = tremor.phase === 'WARNING';
           const isActive = tremor.phase === 'ACTIVE';
           this.elements.shaftStatus.classList.toggle('is-warning', isWarning || isActive);
           this.elements.shaftStatus.classList.toggle('is-refund', !isWarning && !isActive);
         } else {
-          this.elements.shaftStatus.textContent = 'Shaft Stability: Calm (No Tremors)';
+          this._setText(this.elements.shaftStatus, 'Shaft Stability: Calm (No Tremors)');
           this.elements.shaftStatus.classList.remove('is-warning', 'is-refund');
         }
       }
@@ -546,20 +550,28 @@
       if (activeRing) {
         const deg = String(activeRing.currentAngle).padStart(3, '0');
         const stateTag = activeRing.isAligned ? ' • ALIGNED' : '';
-        this.elements.selectedRingLabel.textContent =
-          `Active Ring: ${activeRing.label} (${deg}°)${stateTag}`;
+        this._setText(
+          this.elements.selectedRingLabel,
+          `Active Ring: ${activeRing.label} (${deg}°)${stateTag}`
+        );
       } else {
-        this.elements.selectedRingLabel.textContent = 'Active Ring: --';
+        this._setText(this.elements.selectedRingLabel, 'Active Ring: --');
       }
 
       if (triangulation && Array.isArray(triangulation.referenceStars)) {
-        this.elements.starCountBadge.textContent = `${triangulation.referenceStars.length} STARS`;
+        this._setText(
+          this.elements.starCountBadge,
+          `${triangulation.referenceStars.length} STARS`
+        );
       }
 
       if (alignment) {
-        this.elements.alignmentBadge.textContent = alignment.allAligned
-          ? 'ALL ALIGNED'
-          : `${alignment.alignedCount} / ${alignment.totalRings} ALIGNED`;
+        this._setText(
+          this.elements.alignmentBadge,
+          alignment.allAligned
+            ? 'ALL ALIGNED'
+            : `${alignment.alignedCount} / ${alignment.totalRings} ALIGNED`
+        );
         this.elements.alignmentBadge.classList.toggle('is-aligned', alignment.allAligned);
       }
 
@@ -570,7 +582,7 @@
         this.elements.starReferenceCard.classList.toggle('is-invalid', isInvalid);
         this.elements.triangulationStatus.classList.toggle('is-valid', isValid);
         this.elements.triangulationStatus.classList.toggle('is-invalid', isInvalid);
-        this.elements.triangulationStatus.textContent = triangulation.message;
+        this._setText(this.elements.triangulationStatus, triangulation.message);
         this.elements.triangulateBtn.disabled =
           status !== GAME_STATES.PLAYING || triangulation.isSolved;
       }
@@ -760,6 +772,18 @@
 
     _toggleScreen(element, isVisible) {
       element.classList.toggle('is-hidden', !isVisible);
+    }
+
+    _setText(element, text) {
+      if (element && element.textContent !== text) {
+        element.textContent = text;
+      }
+    }
+
+    _setWidth(element, width) {
+      if (element && element.style.width !== width) {
+        element.style.width = width;
+      }
     }
 
     _formatTime(totalSeconds) {

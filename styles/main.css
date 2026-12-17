@@ -75,8 +75,8 @@ kbd {
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: 100vw;
   height: 100vh;
-  min-width: 960px;
-  min-height: 600px;
+  min-width: 900px;
+  min-height: 540px;
   background:
     radial-gradient(circle at 50% 45%, rgba(37, 99, 235, 0.18), transparent 68%),
     var(--navy-abyss);
