@@ -9,6 +9,41 @@
     MoveBudgetSystem
   } = namespace;
 
+  const ALLOWED_TRANSITIONS = Object.freeze({
+    [GAME_STATES.BOOT]: [GAME_STATES.MAIN_MENU, GAME_STATES.PLAYING],
+    [GAME_STATES.MAIN_MENU]: [
+      GAME_STATES.LEVEL_SELECT,
+      GAME_STATES.PLAY_MANUAL,
+      GAME_STATES.SETTINGS,
+      GAME_STATES.PLAYING
+    ],
+    [GAME_STATES.LEVEL_SELECT]: [GAME_STATES.MAIN_MENU, GAME_STATES.PLAYING],
+    [GAME_STATES.PLAY_MANUAL]: [GAME_STATES.MAIN_MENU],
+    [GAME_STATES.SETTINGS]: [GAME_STATES.MAIN_MENU],
+    [GAME_STATES.PLAYING]: [
+      GAME_STATES.PAUSED,
+      GAME_STATES.VICTORY,
+      GAME_STATES.GAME_OVER,
+      GAME_STATES.LEVEL_SELECT,
+      GAME_STATES.MAIN_MENU
+    ],
+    [GAME_STATES.PAUSED]: [
+      GAME_STATES.PLAYING,
+      GAME_STATES.LEVEL_SELECT,
+      GAME_STATES.MAIN_MENU
+    ],
+    [GAME_STATES.VICTORY]: [
+      GAME_STATES.PLAYING,
+      GAME_STATES.LEVEL_SELECT,
+      GAME_STATES.MAIN_MENU
+    ],
+    [GAME_STATES.GAME_OVER]: [
+      GAME_STATES.PLAYING,
+      GAME_STATES.LEVEL_SELECT,
+      GAME_STATES.MAIN_MENU
+    ]
+  });
+
   /**
    * Holds core game lifecycle state, navigation screen state, settings,
    * active level metadata, astrolabe ring state, triangulation state, and move budget.
@@ -23,6 +58,8 @@
       this.moveBudget = 0;
       this.movesRemaining = 0;
       this.dawnProgress = 0;
+      this.failureReason = null;
+      this.failureMessage = '';
       this.selectedRingIndex = 0;
       this.hoveredRingIndex = -1;
       this.rings = [];
@@ -39,14 +76,24 @@
     }
 
     /**
-     * Transitions the current lifecycle or navigation status.
+     * Transitions the current lifecycle status while guarding against duplicate
+     * or conflicting state transitions.
      * @param {string} nextStatus
+     * @returns {boolean} True if transition was applied
      */
     setStatus(nextStatus) {
       if (!Object.values(GAME_STATES).includes(nextStatus)) {
-        throw new Error(`Invalid game state transition: ${nextStatus}`);
+        throw new Error(`Invalid game state value: ${nextStatus}`);
+      }
+      if (this.status === nextStatus) {
+        return false;
+      }
+      const allowed = ALLOWED_TRANSITIONS[this.status] || [];
+      if (!allowed.includes(nextStatus)) {
+        return false;
       }
       this.status = nextStatus;
+      return true;
     }
 
     /**
@@ -60,6 +107,14 @@
         this.status === GAME_STATES.PLAY_MANUAL ||
         this.status === GAME_STATES.SETTINGS
       );
+    }
+
+    /**
+     * Returns true when the current run has ended in VICTORY or GAME_OVER.
+     * @returns {boolean}
+     */
+    isEndState() {
+      return this.status === GAME_STATES.VICTORY || this.status === GAME_STATES.GAME_OVER;
     }
 
     /**
@@ -83,12 +138,14 @@
     }
 
     /**
-     * Resets runtime counters, move budget, rings, and triangulation state.
+     * Resets runtime counters, move budget, rings, failure state, and triangulation state.
      */
     resetCurrentLevel() {
       this.elapsedSeconds = 0;
       this.lastAction = null;
       this.dawnProgress = 0;
+      this.failureReason = null;
+      this.failureMessage = '';
       this.selectedRingIndex = 0;
       this.hoveredRingIndex = -1;
 
@@ -129,17 +186,22 @@
     }
 
     /**
-     * Rotates the target ring if move budget permits, consumes 1 move,
-     * refunds 1 step only on exact-match alignment, and syncs triangulation state.
+     * Rotates the target ring if PLAYING and move budget permits, consumes 1 move,
+     * refunds 1 step only on exact-match alignment, and triggers GAME_OVER if
+     * the move budget is exhausted.
      * @param {number} direction - +1 for clockwise, -1 for counter-clockwise
      * @param {number} [ringIndex]
      * @returns {object}
      */
     rotateRing(direction, ringIndex = this.selectedRingIndex) {
-      if (this.triangulation.isSolved) {
+      if (this.status !== GAME_STATES.PLAYING) {
+        const reason =
+          this.status === GAME_STATES.GAME_OVER && this.failureReason === 'BUDGET_EXHAUSTED'
+            ? 'BUDGET_EXHAUSTED'
+            : `STATE_${this.status}`;
         return {
           rotated: false,
-          reason: 'SECTOR_SOLVED',
+          reason,
           ringIndex,
           newAngle: this.rings[ringIndex] ? this.rings[ringIndex].currentAngle : null,
           isAligned: Boolean(this.rings[ringIndex] && this.rings[ringIndex].isAligned),
@@ -150,6 +212,10 @@
 
       if (!MoveBudgetSystem.canPerformMove(this.budget)) {
         const blockedBudget = MoveBudgetSystem.consumeMove(this.budget, false, false);
+        this.triggerGameOver(
+          'BUDGET_EXHAUSTED',
+          'Your move budget was exhausted before completing star triangulation.'
+        );
         return {
           rotated: false,
           reason: 'BUDGET_EXHAUSTED',
@@ -183,6 +249,13 @@
       this.alignment = AstrolabeSystem.evaluateLevelAlignment(this.rings);
       TriangulationSystem.syncStarMatches(this.triangulation, this.rings);
 
+      if (budgetResult.isExhausted) {
+        this.triggerGameOver(
+          'BUDGET_EXHAUSTED',
+          'Your move budget was exhausted before completing star triangulation.'
+        );
+      }
+
       return {
         ...rotateResult,
         budget: budgetResult,
@@ -201,13 +274,59 @@
     }
 
     /**
-     * Validates star-bearing triangulation against the sector's reference stars.
+     * Validates star-bearing triangulation against the level's reference stars.
+     * Transitions to VICTORY only if PLAYING, before dawn limit, all rings aligned,
+     * and triangulation succeeds.
      * @returns {object}
      */
     confirmTriangulation() {
+      if (this.status !== GAME_STATES.PLAYING) {
+        return {
+          valid: false,
+          status: this.triangulation.status,
+          message: `Cannot triangulate in ${this.status} state.`,
+          alignedCount: this.alignment.alignedCount,
+          totalRings: this.alignment.totalRings
+        };
+      }
+
+      if (this.dawnProgress >= 1) {
+        this.triggerGameOver(
+          'DAWN_REACHED',
+          'Dawn broke over the observatory shaft before triangulation could lock.'
+        );
+        return {
+          valid: false,
+          status: 'INVALID',
+          message: this.failureMessage,
+          alignedCount: this.alignment.alignedCount,
+          totalRings: this.alignment.totalRings
+        };
+      }
+
       const result = TriangulationSystem.validateTriangulation(this.triangulation, this.rings);
       this.alignment = AstrolabeSystem.evaluateLevelAlignment(this.rings);
+
+      if (result.valid) {
+        this.setStatus(GAME_STATES.VICTORY);
+      }
+
       return result;
+    }
+
+    /**
+     * Transitions from PLAYING to GAME_OVER once without conflicting end-state flips.
+     * @param {'BUDGET_EXHAUSTED'|'DAWN_REACHED'} reason
+     * @param {string} message
+     * @returns {boolean}
+     */
+    triggerGameOver(reason, message) {
+      if (this.status !== GAME_STATES.PLAYING) {
+        return false;
+      }
+      this.failureReason = reason;
+      this.failureMessage = message;
+      return this.setStatus(GAME_STATES.GAME_OVER);
     }
 
     /**
@@ -243,7 +362,7 @@
     }
 
     /**
-     * Advances ambient backdrop timing, active stage timing, and feedback timers.
+     * Advances ambient backdrop timing, dawn timer, and ring visual transitions.
      * @param {number} deltaSeconds
      */
     update(deltaSeconds) {
@@ -253,9 +372,23 @@
 
       if (this.status === GAME_STATES.PLAYING) {
         this.elapsedSeconds += deltaSeconds;
+
+        const dawnDuration = Math.max(
+          1,
+          (this.activeLevel && this.activeLevel.dawnDurationSeconds) || 120
+        );
+        this.dawnProgress = Math.min(1, this.elapsedSeconds / dawnDuration);
+
         AstrolabeSystem.updateVisuals(this.rings, deltaSeconds);
         TriangulationSystem.updateVisuals(this.triangulation, deltaSeconds);
         MoveBudgetSystem.updateVisuals(this.budget, deltaSeconds);
+
+        if (this.dawnProgress >= 1) {
+          this.triggerGameOver(
+            'DAWN_REACHED',
+            'Dawn broke over the cavern before star triangulation was completed.'
+          );
+        }
       }
     }
   }

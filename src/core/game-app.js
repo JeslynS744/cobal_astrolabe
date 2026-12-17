@@ -16,7 +16,7 @@
 
   /**
    * Central game initialization system and runtime coordinator.
-   * Connects state, navigation screens, levels, input, canvas rendering, and DOM UI.
+   * Connects state, navigation screens, level progression, input, rendering, and DOM UI.
    */
   class GameApp {
     constructor() {
@@ -36,7 +36,7 @@
     }
 
     /**
-     * Initializes all subsystems, loads the default sector metadata, and opens Main Menu.
+     * Initializes all subsystems, loads the default unlocked level, and opens Main Menu.
      */
     init() {
       const canvas = document.getElementById('game-canvas');
@@ -71,10 +71,7 @@
       this.state.loadLevel(initialLevel);
       this.state.setStatus(GAME_STATES.MAIN_MENU);
 
-      this.uiManager.populateLevels(
-        this.levelManager.getAllLevels(),
-        initialLevel ? initialLevel.id : ''
-      );
+      this._refreshLevelUi();
       this.uiManager.sync(this.state);
 
       this.inputController.attach();
@@ -94,11 +91,12 @@
     }
 
     /**
-     * Navigates to the Level Selection screen.
+     * Navigates to the Level Selection screen and refreshes lock/unlock cards.
      */
     openLevelSelect() {
       this._clearDrag();
       this.state.setStatus(GAME_STATES.LEVEL_SELECT);
+      this._refreshLevelUi();
       this.uiManager.sync(this.state);
     }
 
@@ -121,18 +119,26 @@
     }
 
     /**
-     * Loads a sector by ID and transitions to the active stage.
+     * Enters an unlocked level by ID. Refuses access to locked levels.
      * @param {string} levelId
+     * @returns {boolean}
      */
     enterSector(levelId) {
+      if (!this.levelManager.isLevelUnlocked(levelId)) {
+        return false;
+      }
+
       const level = this.levelManager.selectLevelById(levelId);
       if (!level) {
-        return;
+        return false;
       }
+
       this._clearDrag();
       this.state.loadLevel(level);
       this.state.setStatus(GAME_STATES.PLAYING);
+      this._refreshLevelUi();
       this.uiManager.sync(this.state);
+      return true;
     }
 
     /**
@@ -145,7 +151,7 @@
     }
 
     /**
-     * Toggles between PLAYING and PAUSED states.
+     * Toggles between PLAYING and PAUSED states without interfering with end states.
      */
     togglePause() {
       this._clearDrag();
@@ -158,51 +164,62 @@
     }
 
     /**
-     * Resets the current level state without changing the selected sector.
+     * Restarts the current level cleanly from any gameplay, pause, victory, or game-over state.
      */
     resetLevel() {
       this._clearDrag();
       this.state.resetCurrentLevel();
+      if (this.state.status !== GAME_STATES.PLAYING) {
+        this.state.setStatus(GAME_STATES.PLAYING);
+      }
       this.uiManager.sync(this.state);
     }
 
     /**
-     * Switches sector from the gameplay HUD selector.
+     * Switches level from the gameplay HUD selector if unlocked.
      * @param {string} levelId
      */
     selectLevel(levelId) {
-      const level = this.levelManager.selectLevelById(levelId);
-      if (!level) {
+      if (!this.levelManager.isLevelUnlocked(levelId)) {
+        this._refreshLevelUi();
+        this.uiManager.sync(this.state);
         return;
       }
-      this._clearDrag();
-      this.state.loadLevel(level);
-      this.uiManager.sync(this.state);
+      this.enterSector(levelId);
     }
 
     /**
-     * Advances to the next registered sector.
+     * Advances to the next unlocked level if available, or returns to Level Selection.
      */
     nextSector() {
       const next = this.levelManager.nextLevel();
       if (!next) {
+        this.openLevelSelect();
         return;
       }
       this._clearDrag();
       this.state.loadLevel(next);
       this.state.setStatus(GAME_STATES.PLAYING);
+      this._refreshLevelUi();
       this.uiManager.sync(this.state);
     }
 
     /**
-     * Validates star-bearing triangulation against current ring alignments.
+     * Validates star-bearing triangulation, updates level unlock progression on victory,
+     * and syncs UI.
      */
     confirmTriangulation() {
       if (this.state.status !== GAME_STATES.PLAYING) {
         return;
       }
       this.state.recordInputAction(INPUT_ACTIONS.CONFIRM_ALIGNMENT);
-      this.state.confirmTriangulation();
+      const result = this.state.confirmTriangulation();
+
+      if (result && result.valid && this.state.activeLevel) {
+        this.levelManager.markLevelCompleted(this.state.activeLevel.id);
+        this._refreshLevelUi();
+      }
+
       this.uiManager.sync(this.state);
     }
 
@@ -223,6 +240,14 @@
       window.removeEventListener('resize', this._boundResize);
     }
 
+    _refreshLevelUi() {
+      const current = this.levelManager.getCurrentLevel();
+      this.uiManager.populateLevels(
+        this.levelManager.getLevelsWithStatus(),
+        current ? current.id : ''
+      );
+    }
+
     _handleAction(action, source = 'keyboard') {
       if (action === INPUT_ACTIONS.BACK) {
         if (
@@ -231,6 +256,8 @@
           this.state.status === GAME_STATES.SETTINGS
         ) {
           this.openMainMenu();
+        } else if (this.state.isEndState()) {
+          this.openLevelSelect();
         } else if (
           this.state.status === GAME_STATES.PLAYING ||
           this.state.status === GAME_STATES.PAUSED
@@ -258,7 +285,10 @@
         return;
       }
 
-      if (action === INPUT_ACTIONS.RESET_LEVEL && this.state.status === GAME_STATES.PLAYING) {
+      if (
+        action === INPUT_ACTIONS.RESET_LEVEL &&
+        (this.state.status === GAME_STATES.PLAYING || this.state.isEndState())
+      ) {
         this.resetLevel();
         return;
       }
@@ -344,9 +374,13 @@
           let delta = AstrolabeSystem.shortestSignedDelta(this._dragAnchorBearing, currentBearing);
           const step = ring.stepDegrees;
 
-          while (Math.abs(delta) >= step) {
+          while (Math.abs(delta) >= step && this.state.status === GAME_STATES.PLAYING) {
             const dir = Math.sign(delta);
-            this.state.rotateRing(dir, this._dragRingIndex);
+            const result = this.state.rotateRing(dir, this._dragRingIndex);
+            if (!result.rotated) {
+              this._clearDrag();
+              break;
+            }
             this.state.recordInputAction(
               dir > 0 ? INPUT_ACTIONS.ROTATE_CW : INPUT_ACTIONS.ROTATE_CCW
             );

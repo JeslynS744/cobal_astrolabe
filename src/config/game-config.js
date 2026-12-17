@@ -16,7 +16,9 @@ _globalRoot.CobaltAstrolabe = _globalRoot.CobaltAstrolabe || {};
     PLAY_MANUAL: 'PLAY_MANUAL',
     SETTINGS: 'SETTINGS',
     PLAYING: 'PLAYING',
-    PAUSED: 'PAUSED'
+    PAUSED: 'PAUSED',
+    VICTORY: 'VICTORY',
+    GAME_OVER: 'GAME_OVER'
   });
 
   const INPUT_ACTIONS = Object.freeze({

@@ -2,17 +2,22 @@
 
 (function registerLevelRegistry(namespace) {
   /**
-   * Sector definitions with configurable move budgets, initial ring positions,
-   * and three identifiable celestial reference stars per sector.
+   * Level catalog for Cobalt Astrolabe.
+   * Level 1 is unlocked by default; Level 2 unlocks upon completing Level 1.
    */
   const LEVEL_REGISTRY = Object.freeze([
     Object.freeze({
-      id: 'sector-01',
+      id: 'level-01',
       code: '01',
-      title: 'Meridian Calibration',
+      title: 'Introductory Astrolabe',
       subtitle: 'Upper Cobalt Shaft',
+      difficulty: 'Standard',
+      description:
+        'Calibrate the cobalt-alloy altitude rings to α-Vega and β-Altair and triangulate before dawn.',
       objective:
         'Align both altitude rings to α-Vega and β-Altair, then triangulate with γ-Deneb before dawn.',
+      unlockedByDefault: true,
+      requiredLevelId: null,
       moveBudget: 12,
       dawnDurationSeconds: 120,
       referenceStars: Object.freeze([
@@ -56,14 +61,19 @@
       ])
     }),
     Object.freeze({
-      id: 'sector-02',
+      id: 'level-02',
       code: '02',
-      title: 'Vernal Declination',
-      subtitle: 'Deep Vein Gallery',
+      title: 'Magnetic Mine Challenge',
+      subtitle: 'Deep Cobalt Vein',
+      difficulty: 'Challenging',
+      description:
+        'Triangulate wider star offsets under a tighter dawn window deep inside the magnetic cobalt mine.',
       objective:
-        'Align both altitude rings to β-Rigel and α-Sirius within the move budget, then triangulate.',
+        'Align both altitude rings to β-Rigel and α-Sirius within the move budget before dawn.',
+      unlockedByDefault: false,
+      requiredLevelId: 'level-01',
       moveBudget: 14,
-      dawnDurationSeconds: 110,
+      dawnDurationSeconds: 95,
       referenceStars: Object.freeze([
         Object.freeze({
           id: 'star-rigel',
@@ -101,55 +111,6 @@
           initialAngle: 135,
           targetBearing: 225,
           targetStarId: 'star-sirius'
-        })
-      ])
-    }),
-    Object.freeze({
-      id: 'sector-03',
-      code: '03',
-      title: 'Cobalt Eclipse',
-      subtitle: 'Abyssal Observatory',
-      objective:
-        'Triangulate α-Polaris, α-Aldebaran, and α-Procyon with exact ring matches before dawn.',
-      moveBudget: 15,
-      dawnDurationSeconds: 100,
-      referenceStars: Object.freeze([
-        Object.freeze({
-          id: 'star-polaris',
-          name: 'α-Polaris',
-          bearing: 315,
-          role: 'target',
-          linkedRingId: 'outer'
-        }),
-        Object.freeze({
-          id: 'star-aldebaran',
-          name: 'α-Aldebaran',
-          bearing: 180,
-          role: 'target',
-          linkedRingId: 'inner'
-        }),
-        Object.freeze({
-          id: 'star-procyon',
-          name: 'α-Procyon',
-          bearing: 60,
-          role: 'anchor',
-          linkedRingId: null
-        })
-      ]),
-      rings: Object.freeze([
-        Object.freeze({
-          id: 'outer',
-          label: 'Outer Ring',
-          initialAngle: 210,
-          targetBearing: 315,
-          targetStarId: 'star-polaris'
-        }),
-        Object.freeze({
-          id: 'inner',
-          label: 'Inner Ring',
-          initialAngle: 90,
-          targetBearing: 180,
-          targetStarId: 'star-aldebaran'
         })
       ])
     })
