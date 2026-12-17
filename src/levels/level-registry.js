@@ -70,17 +70,23 @@
       id: 'level-02',
       code: '02',
       title: 'Magnetic Mine Challenge',
-      subtitle: 'Deep Cobalt Vein',
+      subtitle: 'Deep Magnetic Cobalt Vein',
       difficulty: 'Challenging',
       description:
-        'Triangulate wider star offsets under a tighter dawn window deep inside the magnetic cobalt mine.',
+        'Unstable magnetic ore veins trigger periodic tremors under a strict move budget and fast dawn.',
       objective:
-        'Align both altitude rings to β-Rigel and α-Sirius within the move budget before dawn.',
+        'Align both rings to β-Rigel and α-Sirius amidst magnetic ore tremors, then triangulate before dawn.',
       tremorsEnabled: true,
+      tremorConfig: Object.freeze({
+        initialCooldown: 8,
+        cooldownSeconds: 11,
+        warningSeconds: 3,
+        activeSeconds: 0.9
+      }),
       unlockedByDefault: false,
       requiredLevelId: 'level-01',
-      moveBudget: 14,
-      dawnDurationSeconds: 95,
+      moveBudget: 10,
+      dawnDurationSeconds: 90,
       referenceStars: Object.freeze([
         Object.freeze({
           id: 'star-rigel',
@@ -102,20 +108,27 @@
           bearing: 330,
           role: 'anchor',
           linkedRingId: null
+        }),
+        Object.freeze({
+          id: 'star-mintaka',
+          name: 'δ-Mintaka',
+          bearing: 165,
+          role: 'anchor',
+          linkedRingId: null
         })
       ]),
       rings: Object.freeze([
         Object.freeze({
           id: 'outer',
           label: 'Outer Ring',
-          initialAngle: 0,
+          initialAngle: 15,
           targetBearing: 90,
           targetStarId: 'star-rigel'
         }),
         Object.freeze({
           id: 'inner',
           label: 'Inner Ring',
-          initialAngle: 135,
+          initialAngle: 165,
           targetBearing: 225,
           targetStarId: 'star-sirius'
         })

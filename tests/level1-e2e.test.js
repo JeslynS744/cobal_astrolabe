@@ -8,6 +8,7 @@ require('../src/levels/level-manager.js');
 require('../src/core/astrolabe-system.js');
 require('../src/core/triangulation-system.js');
 require('../src/core/move-budget-system.js');
+require('../src/core/tremor-system.js');
 require('../src/core/game-state.js');
 
 const {

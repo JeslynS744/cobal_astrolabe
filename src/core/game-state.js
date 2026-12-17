@@ -6,7 +6,8 @@
     DEFAULT_SETTINGS,
     AstrolabeSystem,
     TriangulationSystem,
-    MoveBudgetSystem
+    MoveBudgetSystem,
+    TremorSystem
   } = namespace;
 
   const ALLOWED_TRANSITIONS = Object.freeze({
@@ -67,6 +68,7 @@
       this.budget = MoveBudgetSystem.createState(0);
       this.alignment = AstrolabeSystem.evaluateLevelAlignment([]);
       this.triangulation = TriangulationSystem.createStateFromLevel(null, []);
+      this.tremor = TremorSystem.createStateFromLevel(null);
       this.settings = { ...DEFAULT_SETTINGS };
       this.pointer = {
         x: null,
@@ -164,6 +166,7 @@
       this.movesRemaining = this.budget.remaining;
       this.alignment = AstrolabeSystem.evaluateLevelAlignment(this.rings);
       this.triangulation = TriangulationSystem.createStateFromLevel(this.activeLevel, this.rings);
+      this.tremor = TremorSystem.createStateFromLevel(this.activeLevel);
     }
 
     /**
@@ -385,6 +388,16 @@
         AstrolabeSystem.updateVisuals(this.rings, deltaSeconds);
         TriangulationSystem.updateVisuals(this.triangulation, deltaSeconds);
         MoveBudgetSystem.updateVisuals(this.budget, deltaSeconds);
+
+        const tremorResult = TremorSystem.update(
+          this.tremor,
+          this.rings,
+          this.budget,
+          deltaSeconds
+        );
+        if (tremorResult.shifted) {
+          this.checkAlignment();
+        }
 
         if (this.dawnProgress >= 1) {
           this.triggerGameOver(
