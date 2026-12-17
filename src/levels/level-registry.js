@@ -13,9 +13,15 @@
       subtitle: 'Upper Cobalt Shaft',
       difficulty: 'Standard',
       description:
-        'Calibrate the cobalt-alloy altitude rings to α-Vega and β-Altair and triangulate before dawn.',
+        'Calm deep-crust cavern. Align the two altitude rings to α-Vega and β-Altair and triangulate before dawn.',
       objective:
         'Align both altitude rings to α-Vega and β-Altair, then triangulate with γ-Deneb before dawn.',
+      onboardingHints: Object.freeze({
+        step1: '1. Rotate the Outer Ring (A/D or drag) to align its gold marker with α-Vega.',
+        step2: '2. Switch to the remaining ring (W/S or click it) and align it with its star.',
+        step3: '3. Both rings aligned! Press Enter or click Triangulate Bearings to lock.'
+      }),
+      tremorsEnabled: false,
       unlockedByDefault: true,
       requiredLevelId: null,
       moveBudget: 12,
@@ -47,14 +53,14 @@
         Object.freeze({
           id: 'outer',
           label: 'Outer Ring',
-          initialAngle: 60,
+          initialAngle: 90,
           targetBearing: 135,
           targetStarId: 'star-vega'
         }),
         Object.freeze({
           id: 'inner',
           label: 'Inner Ring',
-          initialAngle: 330,
+          initialAngle: 345,
           targetBearing: 45,
           targetStarId: 'star-altair'
         })
@@ -70,6 +76,7 @@
         'Triangulate wider star offsets under a tighter dawn window deep inside the magnetic cobalt mine.',
       objective:
         'Align both altitude rings to β-Rigel and α-Sirius within the move budget before dawn.',
+      tremorsEnabled: true,
       unlockedByDefault: false,
       requiredLevelId: 'level-01',
       moveBudget: 14,

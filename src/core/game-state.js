@@ -58,6 +58,7 @@
       this.moveBudget = 0;
       this.movesRemaining = 0;
       this.dawnProgress = 0;
+      this.tremorsEnabled = false;
       this.failureReason = null;
       this.failureMessage = '';
       this.selectedRingIndex = 0;
@@ -152,9 +153,11 @@
       if (this.activeLevel) {
         this.rings = AstrolabeSystem.createRingsFromLevel(this.activeLevel);
         this.budget = MoveBudgetSystem.createState(this.activeLevel.moveBudget);
+        this.tremorsEnabled = Boolean(this.activeLevel.tremorsEnabled);
       } else {
         this.rings = [];
         this.budget = MoveBudgetSystem.createState(0);
+        this.tremorsEnabled = false;
       }
 
       this.moveBudget = this.budget.totalBudget;

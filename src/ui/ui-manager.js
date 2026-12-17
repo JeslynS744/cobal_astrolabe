@@ -44,6 +44,7 @@
         movesNote: document.getElementById('ui-moves-note'),
         alignmentBadge: document.getElementById('ui-alignment-badge'),
         objectiveText: document.getElementById('ui-objective-text'),
+        shaftStatus: document.getElementById('ui-shaft-status'),
         starReferenceCard: document.getElementById('ui-star-reference-card'),
         starChartSvg: document.getElementById('ui-star-chart-svg'),
         starTargets: document.getElementById('ui-star-targets'),
@@ -375,8 +376,24 @@
       this.elements.dawnBar.style.width = `${dawnPercent}%`;
       this.elements.dawnCard.classList.toggle('is-exhausted', dawnPercent >= 80);
 
-      if (activeLevel && activeLevel.objective) {
-        this.elements.objectiveText.textContent = activeLevel.objective;
+      if (activeLevel) {
+        if (activeLevel.onboardingHints && alignment) {
+          if (alignment.allAligned) {
+            this.elements.objectiveText.textContent = activeLevel.onboardingHints.step3;
+          } else if (alignment.alignedCount > 0) {
+            this.elements.objectiveText.textContent = activeLevel.onboardingHints.step2;
+          } else {
+            this.elements.objectiveText.textContent = activeLevel.onboardingHints.step1;
+          }
+        } else if (activeLevel.objective) {
+          this.elements.objectiveText.textContent = activeLevel.objective;
+        }
+
+        const hasTremors = Boolean(activeLevel.tremorsEnabled);
+        this.elements.shaftStatus.textContent = hasTremors
+          ? 'Shaft Stability: Magnetic Tremors Active'
+          : 'Shaft Stability: Calm (No Tremors)';
+        this.elements.shaftStatus.classList.toggle('is-warning', hasTremors);
       }
 
       if (alignment) {
