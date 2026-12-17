@@ -5,7 +5,7 @@
 
   /**
    * Controls DOM screens (Main Menu, Level Selection, Play Manual, Settings,
-   * Pause Overlay, Victory Overlay) and the active gameplay HUD.
+   * Pause Overlay, Victory Overlay, Game Over Overlay) and the gameplay HUD.
    */
   class UiManager {
     /**
@@ -25,6 +25,7 @@
     constructor(callbacks) {
       this.callbacks = callbacks;
       this._lastStarReferenceKey = '';
+      this._hasNextUnlockedLevel = false;
       this.elements = {
         appShell: document.getElementById('app-shell'),
         levelLabel: document.getElementById('ui-level-label'),
@@ -48,6 +49,7 @@
         starTargets: document.getElementById('ui-star-targets'),
         triangulationStatus: document.getElementById('ui-triangulation-status'),
         triangulateBtn: document.getElementById('ui-triangulate-btn'),
+        dawnCard: document.getElementById('ui-dawn-card'),
         dawnValue: document.getElementById('ui-dawn-value'),
         dawnBar: document.getElementById('ui-dawn-bar'),
 
@@ -57,11 +59,18 @@
         settingsScreen: document.getElementById('ui-settings-screen'),
         pauseOverlay: document.getElementById('ui-pause-overlay'),
         pauseTitle: document.getElementById('ui-pause-title'),
+
         victoryOverlay: document.getElementById('ui-victory-overlay'),
         victorySummary: document.getElementById('ui-victory-summary'),
         victoryNextBtn: document.getElementById('ui-victory-next-btn'),
         victoryResetBtn: document.getElementById('ui-victory-reset-btn'),
-        victoryMenuBtn: document.getElementById('ui-victory-menu-btn'),
+        victoryLevelsBtn: document.getElementById('ui-victory-levels-btn'),
+
+        gameOverOverlay: document.getElementById('ui-gameover-overlay'),
+        gameOverTitle: document.getElementById('ui-gameover-title'),
+        gameOverSummary: document.getElementById('ui-gameover-summary'),
+        gameOverResetBtn: document.getElementById('ui-gameover-reset-btn'),
+        gameOverLevelsBtn: document.getElementById('ui-gameover-levels-btn'),
 
         playBtn: document.getElementById('ui-menu-play-btn'),
         manualBtn: document.getElementById('ui-menu-manual-btn'),
@@ -104,7 +113,14 @@
 
       this.elements.victoryNextBtn.addEventListener('click', () => this.callbacks.onNextSector());
       this.elements.victoryResetBtn.addEventListener('click', () => this.callbacks.onReset());
-      this.elements.victoryMenuBtn.addEventListener('click', () => this.callbacks.onOpenMainMenu());
+      this.elements.victoryLevelsBtn.addEventListener('click', () =>
+        this.callbacks.onOpenLevelSelect()
+      );
+
+      this.elements.gameOverResetBtn.addEventListener('click', () => this.callbacks.onReset());
+      this.elements.gameOverLevelsBtn.addEventListener('click', () =>
+        this.callbacks.onOpenLevelSelect()
+      );
 
       this.elements.levelSelect.addEventListener('change', (event) => {
         this.callbacks.onSelectLevel(event.target.value);
@@ -130,7 +146,8 @@
     }
 
     /**
-     * Populates both the HUD sector dropdown and the Level Selection card grid.
+     * Populates both the HUD level dropdown and the Level Selection cards
+     * with locked/unlocked states, difficulty, and short descriptions.
      * @param {readonly object[]} levels
      * @param {string} activeLevelId
      */
@@ -140,10 +157,21 @@
       select.innerHTML = '';
       grid.innerHTML = '';
 
+      const activeIndex = levels.findIndex((level) => level.id === activeLevelId);
+      this._hasNextUnlockedLevel = levels.some(
+        (level, idx) => idx > activeIndex && level.isUnlocked !== false
+      );
+
       levels.forEach((level) => {
+        const isUnlocked = level.isUnlocked !== false;
+        const isCompleted = Boolean(level.isCompleted);
+
         const option = document.createElement('option');
         option.value = level.id;
-        option.textContent = `${level.code} — ${level.title}`;
+        option.disabled = !isUnlocked;
+        option.textContent = isUnlocked
+          ? `${level.code} — ${level.title}`
+          : `${level.code} — ${level.title} (Locked)`;
         option.selected = level.id === activeLevelId;
         select.appendChild(option);
 
@@ -151,34 +179,67 @@
         card.type = 'button';
         card.className = 'sector-card';
         card.dataset.levelId = level.id;
+        card.disabled = !isUnlocked;
+        card.setAttribute('aria-disabled', String(!isUnlocked));
+        if (!isUnlocked) {
+          card.classList.add('is-locked');
+        }
+
+        const topRow = document.createElement('div');
+        topRow.className = 'sector-card__top';
 
         const codeSpan = document.createElement('span');
         codeSpan.className = 'sector-card__code';
-        codeSpan.textContent = `SECTOR ${level.code}`;
+        codeSpan.textContent = `LEVEL ${level.code}`;
+
+        const badgeSpan = document.createElement('span');
+        badgeSpan.className = `sector-card__badge ${
+          !isUnlocked
+            ? 'sector-card__badge--locked'
+            : isCompleted
+              ? 'sector-card__badge--completed'
+              : 'sector-card__badge--unlocked'
+        }`;
+        badgeSpan.textContent = !isUnlocked ? 'LOCKED' : isCompleted ? 'COMPLETED' : 'UNLOCKED';
+        topRow.append(codeSpan, badgeSpan);
 
         const titleSpan = document.createElement('span');
         titleSpan.className = 'sector-card__title';
         titleSpan.textContent = level.title;
 
+        const diffSpan = document.createElement('span');
+        diffSpan.className = 'sector-card__difficulty';
+        diffSpan.textContent = `Difficulty: ${level.difficulty || 'Standard'}`;
+
+        const descPara = document.createElement('p');
+        descPara.className = 'sector-card__desc';
+        descPara.textContent = level.description || level.subtitle;
+
         const ringCount = Array.isArray(level.rings) ? level.rings.length : 2;
         const metaSpan = document.createElement('span');
         metaSpan.className = 'sector-card__meta';
-        metaSpan.textContent = `${ringCount} Rings • ${level.moveBudget} Moves`;
+        metaSpan.textContent = `${ringCount} Rings • ${level.moveBudget} Moves • ${level.dawnDurationSeconds}s Dawn`;
 
         const statusSpan = document.createElement('span');
         statusSpan.className = 'sector-card__status';
-        statusSpan.textContent = 'ENTER SECTOR ->';
+        statusSpan.textContent = isUnlocked
+          ? isCompleted
+            ? 'REPLAY LEVEL ->'
+            : 'PLAY LEVEL ->'
+          : 'COMPLETE LEVEL 1 TO UNLOCK';
 
-        card.append(codeSpan, titleSpan, metaSpan, statusSpan);
-        card.addEventListener('click', () => {
-          this.callbacks.onEnterSector(level.id);
-        });
+        card.append(topRow, titleSpan, diffSpan, descPara, metaSpan, statusSpan);
+        if (isUnlocked) {
+          card.addEventListener('click', () => {
+            this.callbacks.onEnterSector(level.id);
+          });
+        }
         grid.appendChild(card);
       });
     }
 
     /**
-     * Synchronizes DOM screens, gameplay HUD cards, and settings controls with GameState.
+     * Synchronizes DOM screens, Victory/Game Over overlays, HUD cards, and settings.
      * @param {import('../core/game-state').GameState} gameState
      */
     sync(gameState) {
@@ -193,10 +254,11 @@
         rings,
         budget,
         alignment,
-        triangulation
+        triangulation,
+        failureReason,
+        failureMessage
       } = gameState;
       const isMenu = gameState.isMenuScreen();
-      const isSolved = Boolean(triangulation && triangulation.isSolved);
 
       this.elements.appShell.classList.toggle('is-menu-mode', isMenu);
 
@@ -206,10 +268,8 @@
       this._toggleScreen(this.elements.manualScreen, status === GAME_STATES.PLAY_MANUAL);
       this._toggleScreen(this.elements.settingsScreen, status === GAME_STATES.SETTINGS);
       this._toggleScreen(this.elements.pauseOverlay, status === GAME_STATES.PAUSED);
-      this._toggleScreen(
-        this.elements.victoryOverlay,
-        status === GAME_STATES.PLAYING && isSolved
-      );
+      this._toggleScreen(this.elements.victoryOverlay, status === GAME_STATES.VICTORY);
+      this._toggleScreen(this.elements.gameOverOverlay, status === GAME_STATES.GAME_OVER);
 
       this.elements.levelLabel.textContent = activeLevel
         ? `${activeLevel.code}: ${activeLevel.title}`
@@ -217,13 +277,24 @@
       this.elements.stateLabel.textContent = status;
       this.elements.timerLabel.textContent = this._formatTime(elapsedSeconds);
       this.elements.pauseTitle.textContent = activeLevel
-        ? `Sector ${activeLevel.code}: ${activeLevel.title}`
-        : 'Sector Paused';
+        ? `Level ${activeLevel.code}: ${activeLevel.title}`
+        : 'Level Paused';
 
-      if (isSolved && budget) {
+      if (status === GAME_STATES.VICTORY && budget && activeLevel) {
         this.elements.victorySummary.textContent =
-          `Star bearings locked with ${budget.remaining}/${budget.totalBudget} moves left ` +
+          `${activeLevel.title} completed in ${this._formatTime(elapsedSeconds)} with ` +
+          `${budget.remaining}/${budget.totalBudget} moves left ` +
           `(${budget.refundsEarned} exact-match refund${budget.refundsEarned === 1 ? '' : 's'}).`;
+        this.elements.victoryNextBtn.style.display = this._hasNextUnlockedLevel ? 'flex' : 'none';
+      }
+
+      if (status === GAME_STATES.GAME_OVER) {
+        this.elements.gameOverTitle.textContent =
+          failureReason === 'DAWN_REACHED' ? 'Dawn Limit Reached' : 'Move Budget Exhausted';
+        const alignedInfo = alignment
+          ? ` (${alignment.alignedCount}/${alignment.totalRings} rings aligned)`
+          : '';
+        this.elements.gameOverSummary.textContent = `${failureMessage}${alignedInfo}`;
       }
 
       if (activeLevel && this.elements.levelSelect.value !== activeLevel.id) {
@@ -291,7 +362,7 @@
       this.elements.movesNote.classList.toggle('is-warning', isExhausted);
 
       if (isExhausted) {
-        this.elements.movesNote.textContent = 'Move budget exhausted — reset or triangulate.';
+        this.elements.movesNote.textContent = 'Move budget exhausted!';
       } else if (showRefund) {
         this.elements.movesNote.textContent = '+1 step refunded for exact bearing match!';
       } else {
@@ -302,6 +373,7 @@
       const dawnPhase = dawnPercent < 35 ? 'Pre-Dawn' : dawnPercent < 75 ? 'Twilight' : 'Daybreak';
       this.elements.dawnValue.textContent = `${dawnPercent}% • ${dawnPhase}`;
       this.elements.dawnBar.style.width = `${dawnPercent}%`;
+      this.elements.dawnCard.classList.toggle('is-exhausted', dawnPercent >= 80);
 
       if (activeLevel && activeLevel.objective) {
         this.elements.objectiveText.textContent = activeLevel.objective;
@@ -355,7 +427,6 @@
 
       const svgNs = 'http://www.w3.org/2000/svg';
 
-      // Background reference rings inside SVG
       [56, 42, 26].forEach((radius, idx) => {
         const circle = document.createElementNS(svgNs, 'circle');
         circle.setAttribute('cx', '70');
@@ -373,14 +444,12 @@
         svg.appendChild(circle);
       });
 
-      // Crosshairs
       const cross = document.createElementNS(svgNs, 'path');
       cross.setAttribute('d', 'M70 10 V130 M10 70 H130');
       cross.setAttribute('stroke', 'rgba(148, 163, 184, 0.18)');
       cross.setAttribute('stroke-width', '1');
       svg.appendChild(cross);
 
-      // Triangulation polygon connecting the 3+ star reference points
       if (stars.length >= 3) {
         const polyPoints = stars
           .map((star) => {
@@ -413,7 +482,6 @@
         svg.appendChild(polygon);
       }
 
-      // Draw all 3+ identifiable star reference points on SVG and list
       stars.forEach((star) => {
         const rad = ((star.bearing - 90) * Math.PI) / 180;
         const r = star.role === 'anchor' ? 50 : star.linkedRingId === 'outer' ? 46 : 32;

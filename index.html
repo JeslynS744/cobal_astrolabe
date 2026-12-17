@@ -193,11 +193,10 @@
             </header>
 
             <p class="panel-card__lead">
-              Choose an observatory sector below. Puzzle mechanics are queued for the next milestone;
-              selecting a sector opens its calibration stage scaffold.
+              Select an unlocked expedition level below. Complete Level 1 to unlock Level 2.
             </p>
 
-            <div class="sector-grid" id="ui-sector-grid"></div>
+            <div class="sector-grid sector-grid--two" id="ui-sector-grid"></div>
           </div>
         </section>
 
@@ -498,13 +497,13 @@
           </div>
         </section>
 
-        <!-- Screen 6: Sector Triangulated Victory Overlay -->
+        <!-- Screen 6: Victory Overlay -->
         <section
           class="screen-layer screen-layer--pause is-hidden"
           id="ui-victory-overlay"
           aria-live="polite"
         >
-          <div class="panel-card panel-card--compact">
+          <div class="panel-card panel-card--compact panel-card--victory">
             <p class="panel-card__eyebrow">CELESTIAL LOCK CONFIRMED</p>
             <h2 class="panel-card__title">Bearings Triangulated</h2>
             <p class="panel-card__lead" id="ui-victory-summary">
@@ -512,13 +511,36 @@
             </p>
             <div class="pause-actions">
               <button class="menu-btn menu-btn--primary" id="ui-victory-next-btn" type="button">
-                <span class="menu-btn__label">Next Sector</span>
+                <span class="menu-btn__label">Next Level</span>
               </button>
               <button class="menu-btn menu-btn--secondary" id="ui-victory-reset-btn" type="button">
-                <span class="menu-btn__label">Replay Sector</span>
+                <span class="menu-btn__label">Restart</span>
               </button>
-              <button class="menu-btn menu-btn--secondary" id="ui-victory-menu-btn" type="button">
-                <span class="menu-btn__label">Main Menu</span>
+              <button class="menu-btn menu-btn--secondary" id="ui-victory-levels-btn" type="button">
+                <span class="menu-btn__label">Return to Level Selection</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Screen 7: Game Over Overlay -->
+        <section
+          class="screen-layer screen-layer--pause is-hidden"
+          id="ui-gameover-overlay"
+          aria-live="polite"
+        >
+          <div class="panel-card panel-card--compact panel-card--gameover">
+            <p class="panel-card__eyebrow panel-card__eyebrow--danger">CALIBRATION FAILED</p>
+            <h2 class="panel-card__title" id="ui-gameover-title">Expedition Lost</h2>
+            <p class="panel-card__lead" id="ui-gameover-summary">
+              The astrolabe could not be triangulated in time.
+            </p>
+            <div class="pause-actions">
+              <button class="menu-btn menu-btn--primary" id="ui-gameover-reset-btn" type="button">
+                <span class="menu-btn__label">Restart</span>
+              </button>
+              <button class="menu-btn menu-btn--secondary" id="ui-gameover-levels-btn" type="button">
+                <span class="menu-btn__label">Return to Level Selection</span>
               </button>
             </div>
           </div>
